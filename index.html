@@ -2122,20 +2122,20 @@ function ldTable(head,rows,tot){
 
 /* ---------- 1. tableau simple ---------- */
 const LD_TS=[
-  {h:['Instrument','Nombre d’élèves'],v:'jouent',cats:[['Guitare','de la guitare'],['Piano','du piano'],['Flûte','de la flûte'],['Batterie','de la batterie'],['Violon','du violon'],['Trompette','de la trompette']],wmax:'L’instrument le plus choisi est',wmin:'L’instrument le moins choisi est'},
-  {h:['Fruit','Nombre d’élèves'],v:'ont choisi',cats:[['Pomme','une pomme'],['Banane','une banane'],['Orange','une orange'],['Poire','une poire'],['Kiwi','un kiwi'],['Abricot','un abricot']],wmax:'Le fruit le plus choisi est',wmin:'Le fruit le moins choisi est'},
-  {h:['Animal','Nombre d’élèves'],v:'ont',cats:[['Chien','un chien'],['Chat','un chat'],['Lapin','un lapin'],['Poisson','un poisson'],['Oiseau','un oiseau'],['Hamster','un hamster']],wmax:'L’animal le plus fréquent est',wmin:'L’animal le moins fréquent est'}];
+  {h:['Instrument','Nombre d’élèves'],v:'jouent',cats:[['Guitare','de la guitare','la guitare'],['Piano','du piano','le piano'],['Flûte','de la flûte','la flûte'],['Batterie','de la batterie','la batterie'],['Violon','du violon','le violon'],['Trompette','de la trompette','la trompette']],wmax:'L’instrument le plus choisi est',wmin:'L’instrument le moins choisi est'},
+  {h:['Fruit','Nombre d’élèves'],v:'ont choisi',cats:[['Pomme','une pomme','la pomme'],['Banane','une banane','la banane'],['Orange','une orange','l’orange'],['Poire','une poire','la poire'],['Kiwi','un kiwi','le kiwi'],['Abricot','un abricot','l’abricot']],wmax:'Le fruit le plus choisi est',wmin:'Le fruit le moins choisi est'},
+  {h:['Animal','Nombre d’élèves'],v:'ont',cats:[['Chien','un chien','le chien'],['Chat','un chat','le chat'],['Lapin','un lapin','le lapin'],['Poisson','un poisson','le poisson'],['Oiseau','un oiseau','l’oiseau'],['Hamster','un hamster','le hamster']],wmax:'L’animal le plus fréquent est',wmin:'L’animal le moins fréquent est'}];
 function ldTs(ci){
   const S=LD_TS[ci], n=ldR(4,5), cats=shuffle(S.cats.slice()).slice(0,n), vals=shuffle([2,3,4,5,6,7,8,9,10,11,12,13,14]).slice(0,n), tot=vals.reduce((a,b)=>a+b,0);
   const iMax=vals.indexOf(Math.max(...vals)), iMin=vals.indexOf(Math.min(...vals)), a=ldR(0,n-1);
   let b; do{ b=ldR(0,n-1); }while(b===a);
-  const lbl=cats.map(c=>ldLc(c[0])), comps=cats.map(c=>c[1]);
+  const dd=cats.map(c=>c[2]), comps=cats.map(c=>c[1]);
   const items=[
     ldNum('r'+a,'',`élèves ${S.v} ${comps[a]}.`,vals[a],vals,`Sur la ligne « ${cats[a][0]} », on lit ${vals[a]}.`),
     ldNum('t','Il y a','élèves en tout.',tot,vals,`Le total se lit sur la dernière ligne du tableau : ${tot}.`),
     ldWord('w'+b,`${vals[b]} élèves ${S.v}`,'',comps[b],[cats[b][0],comps[b]],comps.filter((x,i)=>i!==b),`Le nombre ${vals[b]} se trouve sur la ligne « ${cats[b][0]} » : ${comps[b]}.`),
-    ldWord('max',S.wmax,'',lbl[iMax],[cats[iMax][0]],lbl.filter((x,i)=>i!==iMax),`Le plus grand nombre du tableau est ${vals[iMax]} : c’est la ligne « ${cats[iMax][0]} ».`),
-    ldWord('min',S.wmin,'',lbl[iMin],[cats[iMin][0]],lbl.filter((x,i)=>i!==iMin),`Le plus petit nombre du tableau est ${vals[iMin]} : c’est la ligne « ${cats[iMin][0]} ».`)];
+    ldWord('max',S.wmax,'',dd[iMax],[cats[iMax][0],dd[iMax]],dd.filter((x,i)=>i!==iMax),`Le plus grand nombre du tableau est ${vals[iMax]} : c’est la ligne « ${cats[iMax][0]} ».`),
+    ldWord('min',S.wmin,'',dd[iMin],[cats[iMin][0],dd[iMin]],dd.filter((x,i)=>i!==iMin),`Le plus petit nombre du tableau est ${vals[iMin]} : c’est la ligne « ${cats[iMin][0]} ».`)];
   const ex=[]; cats.forEach((c,i)=>{   /* phrases supplémentaires (jeu d’association seulement) */
     ex.push(ldNum('r'+i,'',`élèves ${S.v} ${comps[i]}.`,vals[i],vals,`Sur la ligne « ${c[0]} », on lit ${vals[i]}.`));
     ex.push(ldWord('w'+i,`${vals[i]} élèves ${S.v}`,'',comps[i],[c[0],comps[i]],comps.filter((x,k)=>k!==i),`Le nombre ${vals[i]} se trouve sur la ligne « ${c[0]} » : ${comps[i]}.`)); });
@@ -2187,9 +2187,9 @@ function ldDe(ci){
 
 /* ---------- 3. diagramme en barres (ou en bâtons) ---------- */
 const LD_BAR=[
-  {style:'bar',title:'Glaces vendues pendant une journée',xl:'Parfum',yl:'Nombre de glaces',cats:[['Vanille','à la vanille'],['Chocolat','au chocolat'],['Fraise','à la fraise'],['Citron','au citron'],['Pistache','à la pistache'],['Café','au café']],
+  {style:'bar',rd:true,title:'Glaces vendues pendant une journée',xl:'Parfum',yl:'Nombre de glaces',cats:[['Vanille','à la vanille','la vanille'],['Chocolat','au chocolat','le chocolat'],['Fraise','à la fraise','la fraise'],['Citron','au citron','le citron'],['Pistache','à la pistache','la pistache'],['Café','au café','le café']],
    read:c=>({pre:'',post:`glaces vendues sont ${c[1]}.`}),rev:v=>({pre:`${v} personnes ont choisi`,post:''}),wmax:'Le parfum le plus choisi est',wmin:'Le parfum le moins choisi est'},
-  {style:'bar',title:'Fruits vendus au marché',xl:'Fruit',yl:'Nombre de caisses',cats:[['Pommes'],['Poires'],['Bananes'],['Kiwis'],['Oranges'],['Fraises']],
+  {style:'bar',title:'Fruits vendus au marché',xl:'Fruit',yl:'Nombre de caisses',cats:[['Pommes','','la pomme'],['Poires','','la poire'],['Bananes','','la banane'],['Kiwis','','le kiwi'],['Oranges','','l’orange'],['Fraises','','la fraise']],
    read:c=>({pre:'',post:`caisses de ${ldLc(c[0])} ont été vendues.`}),rev:v=>({pre:`${v} caisses de`,post:'ont été vendues.'}),wmax:'Le fruit le plus vendu est',wmin:'Le fruit le moins vendu est'},
   {style:'stick',xs:['2','3','4','5','6','7'],title:'Livres lus pendant les vacances',xl:'Nombre de livres lus',yl:'Nombre d’élèves',
    read:c=>({pre:'',post:`élèves ont lu ${c} livres.`}),rev:v=>({pre:`${v} élèves ont lu`,post:'livres.'}),wmax:{pre:'Le plus grand nombre d’élèves a lu',post:'livres.'},wmin:{pre:'Le plus petit nombre d’élèves a lu',post:'livres.'}}];
@@ -2212,27 +2212,27 @@ function ldBar(ci){
     items.push(ldNum('max',S.wmax.pre,S.wmax.post,xn[iMax],xn,`Le bâton le plus haut est celui de ${xn[iMax]} (hauteur ${vals[iMax]}).`));
     items.push(ldNum('min',S.wmin.pre,S.wmin.post,xn[iMin],xn,`Le bâton le plus bas est celui de ${xn[iMin]} (hauteur ${vals[iMin]}).`));
   }else{
-    const lbl=cats.map(c=>ldLc(c[0])), acc=i=>[cats[i][0],ldNoS(cats[i][0])], oth=i=>lbl.filter((x,k)=>k!==i);
-    items.push(ldWord('w'+b,t.pre,t.post,lbl[b],acc(b),oth(b),`${bw(b)} atteint ${vals[b]} : c’est ${lbl[b]}.`));
-    items.push(ldWord('max',S.wmax,'',lbl[iMax],acc(iMax),oth(iMax),`${bw(iMax)} est la plus haute : elle atteint ${vals[iMax]}.`));
-    items.push(ldWord('min',S.wmin,'',lbl[iMin],acc(iMin),oth(iMin),`${bw(iMin)} est la plus basse : elle atteint ${vals[iMin]}.`));
+    const dd=cats.map(c=>c[2]), wa=S.rd?dd:cats.map(c=>ldLc(c[0])), acc=i=>[cats[i][0],ldNoS(cats[i][0]),dd[i]], oth=(a,i)=>a.filter((x,k)=>k!==i);
+    items.push(ldWord('w'+b,t.pre,t.post,wa[b],acc(b),oth(wa,b),`${bw(b)} atteint ${vals[b]} : c’est ${wa[b]}.`));
+    items.push(ldWord('max',S.wmax,'',dd[iMax],acc(iMax),oth(dd,iMax),`${bw(iMax)} est la plus haute : elle atteint ${vals[iMax]}.`));
+    items.push(ldWord('min',S.wmin,'',dd[iMin],acc(iMin),oth(dd,iMin),`${bw(iMin)} est la plus basse : elle atteint ${vals[iMin]}.`));
   }
   const ex=[]; cats.forEach((c,i)=>{
     const r=S.read(c), v=S.rev(vals[i]);
     ex.push(ldNum('r'+i,r.pre,r.post,vals[i],vals,`${bw(i)} atteint ${vals[i]} sur l’axe vertical.`));
     if(num) ex.push(ldNum('w'+i,v.pre,v.post,Number(c),cats.map(Number),`Le bâton de hauteur ${vals[i]} correspond à ${c} sur l’axe horizontal.`));
-    else ex.push(ldWord('w'+i,v.pre,v.post,ldLc(c[0]),[c[0],ldNoS(c[0])],cats.map(x=>ldLc(x[0])).filter((x,k)=>k!==i),`${bw(i)} atteint ${vals[i]} : c’est ${ldLc(c[0])}.`)); });
-  return {fig:s+ax.end(),items,ex,sig:vals.join()+cats[0],terms:num?[]:S.cats.flatMap(c=>[c[0],ldNoS(c[0])])};
+    else ex.push(ldWord('w'+i,v.pre,v.post,S.rd?c[2]:ldLc(c[0]),[c[0],ldNoS(c[0]),c[2]],cats.map(x=>S.rd?x[2]:ldLc(x[0])).filter((x,k)=>k!==i),`${bw(i)} atteint ${vals[i]} : c’est ${ldLc(c[0])}.`)); });
+  return {fig:s+ax.end(),items,ex,sig:vals.join()+cats[0],terms:num?[]:S.cats.flatMap(c=>[c[0],ldNoS(c[0]),c[2]])};
 }
 
 /* ---------- 4. diagramme circulaire (les effectifs sont écrits dans les secteurs) ---------- */
 const LD_PIE_SH=[[50,25,15,10],[40,30,20,10],[45,25,20,10],[35,30,20,15],[40,25,20,15]], LD_PIE_COL=['#F28E2B','#1B7F79','#7B4B94','#5E9E2A'];
 const LD_PIE=[
-  {title:'Boisson choisie à la cantine',subj:'enfants',cats:[['Eau','ont bu de l’eau','n’ont pas bu d’eau'],['Jus d’orange','ont bu du jus d’orange','n’ont pas bu de jus d’orange'],['Jus de pomme','ont bu du jus de pomme','n’ont pas bu de jus de pomme'],['Soda','ont bu du soda','n’ont pas bu de soda'],['Lait','ont bu du lait','n’ont pas bu de lait']],
+  {title:'Boisson choisie à la cantine',subj:'enfants',rd:true,cats:[['Eau','ont bu de l’eau','n’ont pas bu d’eau','l’eau'],['Jus d’orange','ont bu du jus d’orange','n’ont pas bu de jus d’orange','le jus d’orange'],['Jus de pomme','ont bu du jus de pomme','n’ont pas bu de jus de pomme','le jus de pomme'],['Soda','ont bu du soda','n’ont pas bu de soda','le soda'],['Lait','ont bu du lait','n’ont pas bu de lait','le lait']],
    rv:v=>`${v} enfants ont choisi`,wmax:'La boisson la plus choisie est',wmin:'La boisson la moins choisie est'},
-  {title:'Activité préférée des élèves',subj:'élèves',cats:[['Sport','préfèrent le sport','ne préfèrent pas le sport'],['Lecture','préfèrent la lecture','ne préfèrent pas la lecture'],['Cinéma','préfèrent le cinéma','ne préfèrent pas le cinéma'],['Jeux vidéo','préfèrent les jeux vidéo','ne préfèrent pas les jeux vidéo'],['Musique','préfèrent la musique','ne préfèrent pas la musique']],
-   rv:v=>`${v} élèves ont choisi l’activité`,wmax:'L’activité la plus choisie est',wmin:'L’activité la moins choisie est'},
-  {title:'Couleur des voitures d’un parking',subj:'voitures',cats:[['Blanches','sont blanches','ne sont pas blanches'],['Noires','sont noires','ne sont pas noires'],['Grises','sont grises','ne sont pas grises'],['Rouges','sont rouges','ne sont pas rouges'],['Bleues','sont bleues','ne sont pas bleues']],
+  {title:'Activité préférée des élèves',subj:'élèves',rd:true,cats:[['Sport','préfèrent le sport','ne préfèrent pas le sport','le sport'],['Lecture','préfèrent la lecture','ne préfèrent pas la lecture','la lecture'],['Cinéma','préfèrent le cinéma','ne préfèrent pas le cinéma','le cinéma'],['Jeux vidéo','préfèrent les jeux vidéo','ne préfèrent pas les jeux vidéo','les jeux vidéo'],['Musique','préfèrent la musique','ne préfèrent pas la musique','la musique']],
+   rv:v=>`${v} élèves ont choisi`,wmax:'L’activité la plus choisie est',wmin:'L’activité la moins choisie est'},
+  {title:'Couleur des voitures d’un parking',subj:'voitures',cats:[['Blanches','sont blanches','ne sont pas blanches','le blanc'],['Noires','sont noires','ne sont pas noires','le noir'],['Grises','sont grises','ne sont pas grises','le gris'],['Rouges','sont rouges','ne sont pas rouges','le rouge'],['Bleues','sont bleues','ne sont pas bleues','le bleu']],
    rv:v=>`${v} voitures sont`,wmax:'La couleur la plus fréquente est',wmin:'La couleur la moins fréquente est'}];
 function ldPie(ci){
   const S=LD_PIE[ci], T=pick([20,40]), cats=shuffle(S.cats.slice()).slice(0,4), sh=shuffle(pick(LD_PIE_SH).slice()), vals=sh.map(p=>p*T/100), cols=shuffle(LD_PIE_COL.slice());
@@ -2245,19 +2245,19 @@ function ldPie(ci){
     s+=`<text x="${ip[0].toFixed(1)}" y="${ip[1].toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#fff">${vals[i]}</text>`; });
   s+='</svg>';
   const a=ldR(0,3), idx=[0,1,2,3].filter(x=>x!==a), b=pick(idx), c=pick([0,1,2,3]);
-  const iMax=vals.indexOf(Math.max(...vals)), iMin=vals.indexOf(Math.min(...vals)), lbl=cats.map(x=>ldLc(x[0])), acc=i=>[cats[i][0],ldNoS(cats[i][0])], oth=i=>lbl.filter((x,k)=>k!==i);
+  const iMax=vals.indexOf(Math.max(...vals)), iMin=vals.indexOf(Math.min(...vals)), dd=cats.map(x=>x[3]), wa=S.rd?dd:cats.map(x=>ldLc(x[0])), acc=i=>[cats[i][0],ldNoS(cats[i][0]),dd[i]], oth=(a,i)=>a.filter((x,k)=>k!==i);
   const items=[
     ldNum('r'+a,'',`${S.subj} ${cats[a][1]}.`,vals[a],vals,`Le nombre est écrit dans le secteur « ${cats[a][0]} » : ${vals[a]}.`),
     ldNum('n'+b,'',`${S.subj} ${cats[b][2]}.`,T-vals[b],[...vals,T],`Il y a ${T} ${S.subj} en tout (${vals.join(' + ')}). Pour « ${cats[b][0]} », il y en a ${vals[b]} : ${T} − ${vals[b]} = ${T-vals[b]}.`),
     ldNum('t','Il y a',`${S.subj} en tout.`,T,vals,`On additionne les nombres écrits dans les secteurs : ${vals.join(' + ')} = ${T}.`),
-    ldWord('w'+c,S.rv(vals[c]),'',lbl[c],acc(c),oth(c),`Le nombre ${vals[c]} est écrit dans le secteur « ${cats[c][0]} ».`),
-    ldWord('max',S.wmax,'',lbl[iMax],acc(iMax),oth(iMax),`Le plus grand secteur est « ${cats[iMax][0]} » : ${vals[iMax]}.`),
-    ldWord('min',S.wmin,'',lbl[iMin],acc(iMin),oth(iMin),`Le plus petit secteur est « ${cats[iMin][0]} » : ${vals[iMin]}.`)];
+    ldWord('w'+c,S.rv(vals[c]),'',wa[c],acc(c),oth(wa,c),`Le nombre ${vals[c]} est écrit dans le secteur « ${cats[c][0]} ».`),
+    ldWord('max',S.wmax,'',dd[iMax],acc(iMax),oth(dd,iMax),`Le plus grand secteur est « ${cats[iMax][0]} » : ${vals[iMax]}.`),
+    ldWord('min',S.wmin,'',dd[iMin],acc(iMin),oth(dd,iMin),`Le plus petit secteur est « ${cats[iMin][0]} » : ${vals[iMin]}.`)];
   const ex=[]; cats.forEach((c,i)=>{
     ex.push(ldNum('r'+i,'',`${S.subj} ${c[1]}.`,vals[i],vals,`Le nombre est écrit dans le secteur « ${c[0]} » : ${vals[i]}.`));
     ex.push(ldNum('n'+i,'',`${S.subj} ${c[2]}.`,T-vals[i],[...vals,T],`Il y a ${T} ${S.subj} en tout. ${T} − ${vals[i]} = ${T-vals[i]}.`));
-    ex.push(ldWord('w'+i,S.rv(vals[i]),'',lbl[i],acc(i),oth(i),`Le nombre ${vals[i]} est écrit dans le secteur « ${c[0]} ».`)); });
-  return {fig:s,items,ex,sig:vals.join()+cats[0][0],terms:S.cats.flatMap(c=>[c[0],ldNoS(c[0])])};
+    ex.push(ldWord('w'+i,S.rv(vals[i]),'',wa[i],acc(i),oth(wa,i),`Le nombre ${vals[i]} est écrit dans le secteur « ${c[0]} ».`)); });
+  return {fig:s,items,ex,sig:vals.join()+cats[0][0],terms:S.cats.flatMap(c=>[c[0],ldNoS(c[0]),c[3]])};
 }
 
 /* ---------- 5. graphique cartésien ---------- */
@@ -2359,7 +2359,7 @@ function renderLdTrou(){
   content.innerHTML=`
     <div class="question">${LD_CONSIGNE}</div>
     <div class="sol-fig">${q.fig}</div>
-    <div class="fill-row" style="align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;">${it.pre?`<span>${it.pre}</span>`:''}<input type="text" id="ans" class="txt-in" autocomplete="off" autocapitalize="off" spellcheck="false"${it.word?'':' inputmode="numeric"'} style="width:${it.word?170:80}px;text-align:center;">${it.post?`<span>${it.post}</span>`:''}</div>
+    <div class="fill-row" style="display:block;text-align:center;line-height:1.6;">${it.pre?`<span>${it.pre}</span> `:''}<input type="text" id="ans" class="txt-in" autocomplete="off" autocapitalize="off" spellcheck="false"${it.word?'':' inputmode="numeric"'} style="width:${it.word?170:80}px;text-align:center;margin:0 2px;"> ${it.post?`<span>${it.post}</span>`:''}</div>
     <div class="actions"><button class="primary" id="check">Valider</button></div>
     <div class="feedback" id="fb"></div>`;
   const rowEl=content.querySelector('.fill-row');
