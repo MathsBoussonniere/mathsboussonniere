@@ -171,6 +171,10 @@ sup{font-size:.72em;line-height:0;vertical-align:super;}
 .ld-t th,.ld-t td{border:1.5px solid var(--ink);padding:7px 14px;text-align:center;min-width:52px;}
 .ld-t th{background:var(--accent-soft);font-weight:700;}
 .ld-sent{font-size:1.1rem;text-align:center;margin:8px 0 16px;line-height:1.7;}
+/* séance en classe / duel : consigne et phrase sur une seule ligne, graphique (SVG) sans plafond de largeur : l'écran est mis à l'échelle par fit() comme pour les tableaux */
+#exo.session #content .ld-cons,#exo.session #content .ld-row,#exo.session #content .ld-sent{white-space:nowrap;}
+#exo.session #content .ld-fig{max-width:none;width:100%;margin:0 auto;}
+#exo.session #content .sol-fig:has(.ld-fig){min-height:0;margin:10px 0 18px;}
 :root[data-theme="dark"] .fr-big,:root[data-theme="dark"] .fr-cell,:root[data-theme="dark"] .fr-mini{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);}
 @media (prefers-color-scheme: dark){:root:not([data-theme]) .fr-big,:root:not([data-theme]) .fr-cell,:root:not([data-theme]) .fr-mini{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff);}}
 .match-item.revealed{border-style:dashed;border-color:var(--accent);cursor:default;}
@@ -612,6 +616,8 @@ h1,.subtitle{padding:0 46px;}
 #duelTeams .dt-team:nth-child(1) h3{color:var(--accent);}#duelTeams .dt-team:nth-child(3) h3{color:#E8710A;}
 #duelTeams ul{list-style:none;margin:0;padding:0;column-gap:28px;text-align:center;font-family:'Space Grotesk',system-ui,sans-serif;font-weight:600;color:var(--ink);}
 #duelTeams li{break-inside:avoid;padding:.08em 0;}
+/* prénoms de la couleur de leur équipe */
+#duelTeams .dt-team:nth-child(1) li{color:var(--accent);}#duelTeams .dt-team:nth-child(3) li{color:#E8710A;}
 #duelTeams .du-vs{align-self:center;}
 #duelTeams .dt-foot{display:flex;align-items:center;gap:18px;flex:none;color:var(--muted);font:600 1rem 'Space Grotesk',system-ui,sans-serif;}
 #duelTeams .dt-foot b{color:var(--ink);}
@@ -789,6 +795,15 @@ body.pdf-fs #pdfPages.pdf-whole .pdf-page{scroll-snap-align:center;}
     <div class="prof-err" id="profErr" role="alert" hidden>Mot de passe incorrect.</div>
   </div>
   <div class="prof-hint" id="profHint" hidden>Mode professeur activé : « Séance en classe » est disponible dans la liste des automatismes.</div>
+  <div id="elvBox" hidden>
+    <div class="set-label sp">Code élève</div>
+    <div class="prof-login" id="elvForm">
+      <input type="text" id="elvCode" placeholder="Ton code" aria-label="Code élève" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button type="button" class="primary" id="elvOk">Valider</button>
+    </div>
+    <div class="prof-hint" id="elvMsg" hidden></div>
+  </div>
+  <button type="button" class="swatch prof-btn" id="clsBtn" hidden><span aria-hidden="true">📊</span><span>Résultats de la classe</span></button>
 </div>
 <div class="wrap">
   <button class="back" id="back" hidden>← Retour</button>
@@ -2322,7 +2337,7 @@ function renderLdQCM(){
   const q=withHistory(genLd); state.current=q;
   const content=document.getElementById('content'), it=q.it, opts=ldOptions(it);
   content.innerHTML=`
-    <div class="question">${LD_CONSIGNE}</div>
+    <div class="question ld-cons">${LD_CONSIGNE}</div>
     <div class="sol-fig">${q.fig}</div>
     <div class="ld-sent">${ldSent(it,'……')}</div>
     <div class="options">${opts.map(o=>`<button class="opt-btn" data-k="${o}">${o}</button>`).join('')}</div>
@@ -2357,9 +2372,9 @@ function renderLdTrou(){
   const q=withHistory(genLd); state.current=q;
   const content=document.getElementById('content'), it=q.it;
   content.innerHTML=`
-    <div class="question">${LD_CONSIGNE}</div>
+    <div class="question ld-cons">${LD_CONSIGNE}</div>
     <div class="sol-fig">${q.fig}</div>
-    <div class="fill-row" style="display:block;text-align:center;line-height:1.6;">${it.pre?`<span>${it.pre}</span> `:''}<input type="text" id="ans" class="txt-in" autocomplete="off" autocapitalize="off" spellcheck="false"${it.word?'':' inputmode="numeric"'} style="width:${it.word?170:80}px;text-align:center;margin:0 2px;"> ${it.post?`<span>${it.post}</span>`:''}</div>
+    <div class="fill-row ld-row" style="display:block;text-align:center;line-height:1.6;">${it.pre?`<span>${it.pre}</span> `:''}<input type="text" id="ans" class="txt-in" autocomplete="off" autocapitalize="off" spellcheck="false"${it.word?'':' inputmode="numeric"'} style="width:${it.word?170:80}px;text-align:center;margin:0 2px;"> ${it.post?`<span>${it.post}</span>`:''}</div>
     <div class="actions"><button class="primary" id="check">Valider</button></div>
     <div class="feedback" id="fb"></div>`;
   const rowEl=content.querySelector('.fill-row');
@@ -9882,7 +9897,9 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
         const rg=document.createRange(); rg.setStartAfter(el); rg.setEndAfter(r.lastChild);
         const rest=rg.cloneContents(); rest.querySelectorAll('.ss-qh').forEach(x=>x.remove()); const more=rest.textContent.replace(/\s/g,'')!=='';
         el.classList.add('ss-hide');
-        if(more){ const d=document.createElement('span'); d.className='ss-dots'; d.textContent='…'; el.before(d); }
+        if(more||state.theme==='ld'){ const d=document.createElement('span'); d.className='ss-dots';
+          /* Lire des données : toujours des points de suspension, même en fin de phrase (5 pour un nombre, 10 pour un mot) */
+          d.textContent=state.theme==='ld'?(state.current&&state.current.it&&state.current.it.word?'..........':'.....'):'…'; el.before(d); }
       });
     });
     if(state.theme==='sci'){   /* « 90 = » seulement : ni « … × 10 » ni cadre de puissance (ils réapparaissent avec la réponse) */
@@ -10119,10 +10136,9 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
     const team=j=>`<div class="dt-team"><h3>${esc(d.teams[j])}<small>${L[j].length} élève${L[j].length>1?'s':''}</small></h3><ul>${L[j].map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
     ov.innerHTML=`<div class="dt-row">${team(0)}<span class="du-vs">VS</span>${team(1)}</div><div class="dt-foot"><span>Début du duel dans <b id="dtSec">10</b> s</span><button type="button" class="primary" id="dtGo">Commencer</button></div>`;
     card.appendChild(ov);
-    /* taille des prénoms : la plus grande équipe doit tenir en hauteur (1, 2 ou 3 colonnes) */
+    /* taille des prénoms : toujours 2 colonnes par équipe ; la plus grande équipe doit tenir en hauteur */
     const nmax=Math.max(L[0].length,L[1].length), availH=Math.max(120,card.clientHeight-ov.querySelector('h3').offsetHeight-130);
-    let cols=1, fs=0; for(cols=1;cols<=3;cols++){ fs=Math.min(40,availH/Math.ceil(nmax/cols)/1.3); if(fs>=26) break; } if(cols>3) cols=3;
-    fs=Math.max(12,Math.min(40,availH/Math.ceil(nmax/cols)/1.3));
+    const cols=2, fs=Math.max(12,Math.min(40,availH/Math.ceil(nmax/cols)/1.3));
     ov.querySelectorAll('ul').forEach(u=>{ u.style.columns=cols; u.style.fontSize=fs+'px'; });
     let left=10, fin=false;
     const end=()=>{ if(fin) return; fin=true; clearInterval(iv); ov.remove(); done(); };
@@ -10261,6 +10277,89 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
   new MutationObserver(sched).observe(c,{childList:true,subtree:true});
   addEventListener('resize',sched); addEventListener('orientationchange',sched);
   sched();
+})();
+</script>
+<script>
+/* ===== Suivi de la classe : code élève, envoi des réponses, tableau de bord (mode professeur) ===== */
+(function(){
+  const MB_API='https://script.google.com/macros/s/AKfycbxSKpW_qQviGv88_xvhlrgxUSGsoanJbk5KWA6RtcLuU3MnbAGXn_Dvrx1E7GK1htsf/exec';   /* ← colle ici l'URL « …/exec » du script Google (voir suivi-classe.gs) ; vide = suivi désactivé */
+  if(!MB_API) return;
+  const $=id=>document.getElementById(id), esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const post=(o,ka)=>fetch(MB_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o),keepalive:!!ka}).then(r=>r.json());
+  let eleve=null, queue=[], tm=0;
+  $('elvBox').hidden=false;
+
+  /* --- code élève --- */
+  const msg=(t,bad)=>{ const m=$('elvMsg'); m.hidden=!t; m.textContent=t||''; m.style.color=bad?'var(--bad-txt,#b00020)':''; };
+  function paintElv(){ $('elvForm').hidden=!!eleve; if(eleve) msg('Connecté : '+eleve.nom+' — tes réponses sont enregistrées pour ton professeur.'); }
+  $('elvOk').onclick=()=>{
+    const c=$('elvCode').value.trim().toUpperCase(); if(!c) return;
+    msg('Vérification…');
+    post({a:'login',code:c}).then(r=>{ if(r.ok){ eleve={code:c,nom:r.nom}; $('elvCode').value=''; paintElv(); } else msg('Code inconnu.',true); }).catch(()=>msg('Connexion impossible, réessaie.',true));
+  };
+  $('elvCode').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('elvOk').click(); } });
+
+  /* --- envoi des réponses (par lots) --- */
+  function flush(ka){
+    clearTimeout(tm); tm=0;
+    if(!eleve||!queue.length) return;
+    const ev=queue.splice(0,200);
+    post({a:'log',code:eleve.code,ev},ka).then(r=>{ if(!r.ok) throw 0; }).catch(()=>{ queue=ev.concat(queue).slice(0,1000); });
+  }
+  function rec(ok){
+    if(!eleve) return;
+    let k=''; try{ k=((state.lvl||'')+' · '+$('title').textContent).replace(/^ · /,''); }catch(e){}
+    queue.push({t:Date.now(),k:k,ok:ok?1:0});
+    if(queue.length>=10) flush(); else if(!tm) tm=setTimeout(flush,5000);
+  }
+  const ob=window.bumpStreak, of=window.failStreak;
+  window.bumpStreak=function(s){ rec(true); return ob.apply(this,arguments); };
+  window.failStreak=function(){ rec(false); return of.apply(this,arguments); };
+  addEventListener('pagehide',()=>flush(true));
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) flush(true); });
+
+  /* --- mot de passe professeur : gardé en mémoire pour interroger le serveur --- */
+  let pw=''; $('profPwd').addEventListener('input',e=>{ pw=e.target.value.trim(); });
+  const cb=$('clsBtn'), ph=$('profHint');
+  const sync=()=>{ cb.hidden=ph.hidden; };
+  new MutationObserver(sync).observe(ph,{attributes:true,attributeFilter:['hidden']}); sync();
+
+  /* --- tableau de bord --- */
+  const css=document.createElement('style');
+  css.textContent='#clsRes{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);overflow:auto;padding:18px 20px 40px;font-family:"Space Grotesk",system-ui,sans-serif}'
+   +'#clsRes h2{margin:0 0 12px;font-size:1.4rem}#clsRes .cr-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}'
+   +'#clsRes select,#clsRes button{font:600 .95rem inherit;font-family:inherit;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}'
+   +'#clsRes table{border-collapse:collapse;width:100%;max-width:900px}#clsRes th,#clsRes td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}'
+   +'#clsRes th{color:var(--muted);font-size:.85rem}#clsRes tr.st{cursor:pointer}#clsRes tr.st:hover{background:var(--accent-soft)}'
+   +'#clsRes .det td{background:var(--card);font-size:.92rem}#clsRes .bar{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}#clsRes .mut{color:var(--muted)}';
+  document.head.appendChild(css);
+  const when=t=>{ const d=new Date(t); return d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); };
+  function paint(box,D,since,open){
+    const rows=D.rows.filter(r=>r[0]>=since), by={};
+    D.eleves.forEach(n=>by[n]={n,tot:0,ok:0,best:0,run:0,last:0,au:{}});
+    rows.sort((a,b)=>a[0]-b[0]).forEach(r=>{ const e=by[r[1]]||(by[r[1]]={n:r[1],tot:0,ok:0,best:0,run:0,last:0,au:{}});
+      e.tot++; e.last=r[0]; if(r[3]){ e.ok++; e.run++; e.best=Math.max(e.best,e.run); } else e.run=0;
+      const a=e.au[r[2]]||(e.au[r[2]]={tot:0,ok:0}); a.tot++; a.ok+=r[3]; });
+    const L=Object.values(by).sort((a,b)=>a.n.localeCompare(b.n,'fr',{numeric:true}));
+    box.innerHTML='<table><tr><th>Élève</th><th>Réponses</th><th>Réussite</th><th>Meilleure série</th><th>Dernière activité</th></tr>'
+     +L.map(e=>{ const p=e.tot?Math.round(100*e.ok/e.tot):0, o=open===e.n;
+       let h='<tr class="st" data-n="'+esc(e.n)+'"><td><b>'+esc(e.n)+'</b></td><td>'+e.tot+'</td><td>'+(e.tot?'<span class="bar" style="width:'+p*.6+'px"></span>'+p+' %':'<span class="mut">—</span>')+'</td><td>'+e.best+'</td><td>'+(e.last?when(e.last):'<span class="mut">jamais</span>')+'</td></tr>';
+       if(o&&e.tot) h+='<tr class="det"><td colspan="5">'+Object.entries(e.au).sort((a,b)=>b[1].tot-a[1].tot).map(([k,a])=>esc(k)+' : <b>'+a.ok+' / '+a.tot+'</b> ('+Math.round(100*a.ok/a.tot)+' %)').join('<br>')+'</td></tr>';
+       return h; }).join('')+'</table>';
+    box.querySelectorAll('tr.st').forEach(tr=>tr.onclick=()=>paint(box,D,since,open===tr.dataset.n?'':tr.dataset.n));
+  }
+  cb.onclick=()=>{
+    const ov=document.createElement('div'); ov.id='clsRes';
+    ov.innerHTML='<div class="cr-top"><button type="button" id="crX">✕ Fermer</button><h2 style="margin:0">Résultats de la classe</h2>'
+      +'<select id="crP"><option value="0">Depuis le début</option><option value="d">Aujourd’hui</option><option value="w">7 derniers jours</option></select><button type="button" id="crR">Actualiser</button></div><div id="crB">Chargement…</div>';
+    document.body.appendChild(ov); let D=null;
+    const since=()=>{ const v=$('crP').value, n=new Date(); if(v==='d'){ n.setHours(0,0,0,0); return n.getTime(); } return v==='w'?Date.now()-7*864e5:0; };
+    const load=()=>{ $('crB').textContent='Chargement…';
+      post({a:'report',pwd:pw}).then(r=>{ if(!r.ok) throw r.err; D=r; paint($('crB'),D,since(),''); })
+        .catch(e=>{ $('crB').textContent=e==='pwd'?'Mot de passe refusé par le serveur : quitte puis réactive le mode professeur.':'Impossible de charger les résultats.'; }); };
+    $('crX').onclick=()=>ov.remove(); $('crR').onclick=load; $('crP').onchange=()=>{ if(D) paint($('crB'),D,since(),''); };
+    load();
+  };
 })();
 </script>
 </body>
