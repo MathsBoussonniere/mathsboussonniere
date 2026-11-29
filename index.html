@@ -10280,85 +10280,145 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
 })();
 </script>
 <script>
-/* ===== Suivi de la classe : code élève, envoi des réponses, tableau de bord (mode professeur) ===== */
+/* ===== Série « Dernière semaine de décembre » : code élève, séries de 20 questions, résultats (mode professeur) ===== */
 (function(){
-  const MB_API='https://script.google.com/macros/s/AKfycbxSKpW_qQviGv88_xvhlrgxUSGsoanJbk5KWA6RtcLuU3MnbAGXn_Dvrx1E7GK1htsf/exec';   /* ← colle ici l'URL « …/exec » du script Google (voir suivi-classe.gs) ; vide = suivi désactivé */
+  const MB_API='https://script.google.com/macros/s/AKfycbxSKpW_qQviGv88_xvhlrgxUSGsoanJbk5KWA6RtcLuU3MnbAGXn_Dvrx1E7GK1htsf/exec';
   if(!MB_API) return;
+  const SER_TITLE='Dernière semaine de décembre', N=20;
+  /* parties de la série (id = nom court enregistré sur le serveur) ; mode : qcm / trou */
+  const PARTS=[
+    {id:'scr',label:'Scratch',route:'3e/info/scratch',mode:'qcm'},
+    {id:'par',label:'Suppression des parenthèses',route:'3e/auto/lit-signe',mode:'trou'},
+    {id:'dis',label:'Simple distributivité',route:'3e/auto/lit-nombre',mode:'trou'}
+  ];
   const $=id=>document.getElementById(id), esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const post=(o,ka)=>fetch(MB_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o),keepalive:!!ka}).then(r=>r.json());
-  let eleve=null, queue=[], tm=0;
+  const css=document.createElement('style');
+  css.textContent='#elvBox[hidden],#elvMsg[hidden],#clsBtn[hidden]{display:none !important}'
+   +'#exo.ser #score,#exo.ser #chrono,#exo.ser #modes{display:none !important}#exo.ser-end .card>.actions{display:none}'
+   +'.ser-card{text-align:center;padding:26px 10px}.ser-card .big{font:800 3.2rem "Space Grotesk",system-ui,sans-serif;margin:10px 0}.ser-card .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}'
+   +'#clsRes{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);overflow:auto;padding:18px 20px 40px;font-family:"Space Grotesk",system-ui,sans-serif}'
+   +'#clsRes h2{margin:0;font-size:1.4rem}#clsRes .cr-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}'
+   +'#clsRes button{font:600 .95rem inherit;font-family:inherit;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}'
+   +'#clsRes table{border-collapse:collapse;width:100%}#clsRes th,#clsRes td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}'
+   +'#clsRes th{color:var(--muted);font-size:.85rem}#clsRes .mut{color:var(--muted);font-size:.85rem}';
+  document.head.appendChild(css);
+
+  let eleve=null, series=null, prog={}, outq=[], busy=false;
   $('elvBox').hidden=false;
 
   /* --- code élève --- */
   const msg=(t,bad)=>{ const m=$('elvMsg'); m.hidden=!t; m.textContent=t||''; m.style.color=bad?'var(--bad-txt,#b00020)':''; };
-  function paintElv(){ $('elvForm').hidden=!!eleve; if(eleve) msg('Connecté : '+eleve.nom+' — tes réponses sont enregistrées pour ton professeur.'); }
+  const out=document.createElement('button'); out.type='button'; out.className='swatch'; out.textContent='Changer de code'; out.hidden=true; $('elvBox').appendChild(out);
+  const SER_ITEM=['3e/serie',SER_TITLE,'Séries de 20 questions (Scratch, parenthèses, distributivité)'];
+  function syncMenu(){
+    const it=SCREENS['3e'].items, i=it.indexOf(SER_ITEM); if(i>-1) it.splice(i,1);
+    if(eleve) it.unshift(SER_ITEM);
+    if($('title').textContent==='Niveau 3e'&&!$('menu').hidden) go('3e');
+  }
+  function paintElv(){ $('elvForm').hidden=!!eleve; out.hidden=!eleve; if(eleve) msg('Connecté : '+eleve.nom); else msg(''); syncMenu(); }
   $('elvOk').onclick=()=>{
     const c=$('elvCode').value.trim().toUpperCase(); if(!c) return;
     msg('Vérification…');
     post({a:'login',code:c}).then(r=>{ if(r.ok){ eleve={code:c,nom:r.nom}; $('elvCode').value=''; paintElv(); } else msg('Code inconnu.',true); }).catch(()=>msg('Connexion impossible, réessaie.',true));
   };
   $('elvCode').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('elvOk').click(); } });
+  out.onclick=()=>{ eleve=null; series=null; prog={}; paintElv(); };
 
-  /* --- envoi des réponses (par lots) --- */
-  function flush(ka){
-    clearTimeout(tm); tm=0;
-    if(!eleve||!queue.length) return;
-    const ev=queue.splice(0,200);
-    post({a:'log',code:eleve.code,ev},ka).then(r=>{ if(!r.ok) throw 0; }).catch(()=>{ queue=ev.concat(queue).slice(0,1000); });
+  /* --- envoi des réponses, une par une et dans l'ordre --- */
+  function pump(){
+    if(busy||!outq.length) return; busy=true;
+    post(outq[0],true).then(r=>{ if(!r.ok&&r.err!=='code'&&r.err!=='part') throw 0; outq.shift(); busy=false; pump(); }).catch(()=>{ busy=false; setTimeout(pump,4000); });
   }
+  const send=o=>{ outq.push(o); pump(); };
+  addEventListener('beforeunload',e=>{ if(outq.length){ e.preventDefault(); e.returnValue=''; } });
+
+  /* --- comptage des réponses pendant une série --- */
   function rec(ok){
-    if(!eleve) return;
-    let k=''; try{ k=((state.lvl||'')+' · '+$('title').textContent).replace(/^ · /,''); }catch(e){}
-    queue.push({t:Date.now(),k:k,ok:ok?1:0});
-    if(queue.length>=10) flush(); else if(!tm) tm=setTimeout(flush,5000);
+    if(!series||!eleve) return;
+    const mk=state.shownAt; if(mk===series.last) return; series.last=mk;   /* une seule réponse par question */
+    const d=series.d; d.done++; if(ok) d.ok++;
+    if(d.done>=N){ series.end=d.ok; d.scores.push(d.ok); d.done=0; d.ok=0; }
+    send({a:'ans',code:eleve.code,part:series.p.id,ok:ok?1:0,t:Date.now()});
   }
-  const ob=window.bumpStreak, of=window.failStreak;
-  window.bumpStreak=function(s){ rec(true); return ob.apply(this,arguments); };
-  window.failStreak=function(){ rec(false); return of.apply(this,arguments); };
-  addEventListener('pagehide',()=>flush(true));
-  document.addEventListener('visibilitychange',()=>{ if(document.hidden) flush(true); });
+  const _bump=bumpStreak, _lose=loseStreak, _aband=abandon; let leaving=false;
+  bumpStreak=function(s){ rec(true); return _bump.apply(this,arguments); };
+  loseStreak=function(){ if(!leaving) rec(false); return _lose.apply(this,arguments); };   /* faux ou question passée */
+  abandon=function(){ leaving=true; try{ return _aband.apply(this,arguments); } finally{ leaving=false; } };   /* quitter la page ne compte pas */
 
-  /* --- mot de passe professeur : gardé en mémoire pour interroger le serveur --- */
+  /* --- écrans --- */
+  const prevGo=go, prevNew=newQuestion;
+  go=function(sc){
+    series=null; $('exo').classList.remove('ser','ser-end');
+    if(sc==='3e/serie'){ prevGo('3e'); if(eleve) showSeries(); else go('3e'); return; }
+    prevGo(sc);
+  };
+  function showSeries(){
+    $('title').textContent=SER_TITLE; $('subtitle').textContent='Séries de '+N+' questions, à faire en une ou plusieurs fois';
+    $('back').hidden=false; $('back').onclick=()=>go('3e');
+    const menu=$('menu'); menu.innerHTML='<div class="menu-list"><p class="mut">Chargement…</p></div>';
+    const t0=Date.now(), load=()=>{
+      if(outq.length&&Date.now()-t0<8000){ setTimeout(load,400); return; }   /* on attend l'envoi des dernières réponses */
+      post({a:'prog',code:eleve.code}).then(r=>{ if(!r.ok) throw 0; prog={}; PARTS.forEach(p=>{ const x=r.parts[p.id]||{}; prog[p.id]={scores:x.scores||[],done:x.done||0,ok:x.ok||0}; }); draw(); })
+        .catch(()=>{ menu.innerHTML='<div class="menu-list"><p>Impossible de charger ta progression. Vérifie ta connexion.</p></div>'; });
+    };
+    function draw(){
+      menu.innerHTML='<div class="menu-list">'+PARTS.map(p=>{ const d=prog[p.id], n=d.scores.length, best=n?Math.max(...d.scores):0;
+        const st=d.done?'En cours : '+d.done+' / '+N+' questions faites':(n?'Dernier score : '+d.scores[n-1]+' / '+N+' · meilleur : '+best+' / '+N+' · '+n+' série'+(n>1?'s':'')+' terminée'+(n>1?'s':''):'Pas encore commencée');
+        return '<button class="menu-btn" data-p="'+p.id+'"><strong>'+esc(p.label)+'</strong><span>'+st+(d.done?' — Continuer':(n?' — Refaire une série':' — Commencer'))+'</span></button>'; }).join('')+'</div>';
+      menu.querySelectorAll('.menu-btn').forEach(b=>b.onclick=()=>startPart(b.dataset.p));
+    }
+    load();
+  }
+  function startPart(id){
+    const p=PARTS.find(x=>x.id===id);
+    prevGo(p.route); series={p:p,d:prog[id],last:null,end:null};
+    $('menu').hidden=true; $('exo').hidden=false; $('litNote').hidden=true; $('exo').classList.remove('intro'); $('exo').classList.add('ser'); $('exo').classList.remove('ser-end');
+    $('title').textContent=p.label; $('back').hidden=false; $('back').onclick=()=>go('3e/serie');
+    state.mode=p.mode; renderTabs(); renderModes(); resetChrono(); newQuestion();
+  }
+  newQuestion=function(){
+    if(!series){ prevNew(); return; }
+    if(series.end!=null){ showEnd(); return; }
+    $('exo').classList.remove('ser-end'); prevNew();
+    $('subtitle').textContent=series.p.label+' · question '+(series.d.done+1)+' / '+N;
+  };
+  function showEnd(){
+    if(pendingTimer){ clearTimeout(pendingTimer); pendingTimer=null; }
+    const sc=series.end, p=series.p;
+    $('exo').classList.add('ser-end'); $('subtitle').textContent=p.label+' · série terminée';
+    $('content').innerHTML='<div class="ser-card"><div>Série terminée !</div><div class="big">'+sc+' / '+N+'</div><div>'+(sc>=18?'Excellent !':sc>=14?'Très bien !':sc>=10?'Bien, continue comme ça.':'Tu peux recommencer pour progresser.')+'</div>'
+      +'<div class="row"><button type="button" class="primary" id="serAgain">Recommencer une série</button><button type="button" id="serBack">Retour aux séries</button></div></div>';
+    $('serAgain').onclick=()=>{ series.end=null; series.last=null; newQuestion(); };
+    $('serBack').onclick=()=>go('3e/serie');
+  }
+
+  /* --- résultats (mode professeur uniquement) --- */
   let pw=''; $('profPwd').addEventListener('input',e=>{ pw=e.target.value.trim(); });
-  const cb=$('clsBtn'), ph=$('profHint');
-  const sync=()=>{ cb.hidden=ph.hidden; };
+  const cb=$('clsBtn'), ph=$('profHint'), isProf=()=>typeof window.mbProf==='function'&&window.mbProf();
+  const sync=()=>{ cb.hidden=!isProf(); };
   new MutationObserver(sync).observe(ph,{attributes:true,attributeFilter:['hidden']}); sync();
-
-  /* --- tableau de bord --- */
-  const css=document.createElement('style');
-  css.textContent='#clsRes{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);overflow:auto;padding:18px 20px 40px;font-family:"Space Grotesk",system-ui,sans-serif}'
-   +'#clsRes h2{margin:0 0 12px;font-size:1.4rem}#clsRes .cr-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}'
-   +'#clsRes select,#clsRes button{font:600 .95rem inherit;font-family:inherit;padding:8px 12px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}'
-   +'#clsRes table{border-collapse:collapse;width:100%;max-width:900px}#clsRes th,#clsRes td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left}'
-   +'#clsRes th{color:var(--muted);font-size:.85rem}#clsRes tr.st{cursor:pointer}#clsRes tr.st:hover{background:var(--accent-soft)}'
-   +'#clsRes .det td{background:var(--card);font-size:.92rem}#clsRes .bar{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}#clsRes .mut{color:var(--muted)}';
-  document.head.appendChild(css);
-  const when=t=>{ const d=new Date(t); return d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); };
-  function paint(box,D,since,open){
-    const rows=D.rows.filter(r=>r[0]>=since), by={};
-    D.eleves.forEach(n=>by[n]={n,tot:0,ok:0,best:0,run:0,last:0,au:{}});
-    rows.sort((a,b)=>a[0]-b[0]).forEach(r=>{ const e=by[r[1]]||(by[r[1]]={n:r[1],tot:0,ok:0,best:0,run:0,last:0,au:{}});
-      e.tot++; e.last=r[0]; if(r[3]){ e.ok++; e.run++; e.best=Math.max(e.best,e.run); } else e.run=0;
-      const a=e.au[r[2]]||(e.au[r[2]]={tot:0,ok:0}); a.tot++; a.ok+=r[3]; });
-    const L=Object.values(by).sort((a,b)=>a.n.localeCompare(b.n,'fr',{numeric:true}));
-    box.innerHTML='<table><tr><th>Élève</th><th>Réponses</th><th>Réussite</th><th>Meilleure série</th><th>Dernière activité</th></tr>'
-     +L.map(e=>{ const p=e.tot?Math.round(100*e.ok/e.tot):0, o=open===e.n;
-       let h='<tr class="st" data-n="'+esc(e.n)+'"><td><b>'+esc(e.n)+'</b></td><td>'+e.tot+'</td><td>'+(e.tot?'<span class="bar" style="width:'+p*.6+'px"></span>'+p+' %':'<span class="mut">—</span>')+'</td><td>'+e.best+'</td><td>'+(e.last?when(e.last):'<span class="mut">jamais</span>')+'</td></tr>';
-       if(o&&e.tot) h+='<tr class="det"><td colspan="5">'+Object.entries(e.au).sort((a,b)=>b[1].tot-a[1].tot).map(([k,a])=>esc(k)+' : <b>'+a.ok+' / '+a.tot+'</b> ('+Math.round(100*a.ok/a.tot)+' %)').join('<br>')+'</td></tr>';
-       return h; }).join('')+'</table>';
-    box.querySelectorAll('tr.st').forEach(tr=>tr.onclick=()=>paint(box,D,since,open===tr.dataset.n?'':tr.dataset.n));
+  function paintRes(box,D){
+    const by={}; D.eleves.forEach(n=>by[n]={});
+    D.rows.forEach(r=>{ (by[r[0]]||(by[r[0]]={}))[r[1]]={sc:r[2],done:r[3],ok:r[4]}; });
+    const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
+    const cell=x=>{ if(!x||(!x.sc.length&&!x.done)) return '<span class="mut">—</span>';
+      let h=''; if(x.sc.length) h+='<b>'+x.sc.join(' · ')+'</b> <span class="mut">/ '+N+'</span>';
+      if(x.done) h+=(h?'<br>':'')+'<span class="mut">en cours : '+x.ok+' juste'+(x.ok>1?'s':'')+' sur '+x.done+' faites</span>';
+      return h; };
+    box.innerHTML='<table><tr><th>Élève</th>'+PARTS.map(p=>'<th>'+esc(p.label)+'</th>').join('')+'</tr>'
+      +names.map(n=>'<tr><td><b>'+esc(n)+'</b></td>'+PARTS.map(p=>'<td>'+cell(by[n][p.id])+'</td>').join('')+'</tr>').join('')+'</table>'
+      +'<p class="mut">Pour chaque partie : les scores des séries terminées (dans l’ordre), puis la série en cours.</p>';
   }
   cb.onclick=()=>{
+    if(!isProf()) return;
     const ov=document.createElement('div'); ov.id='clsRes';
-    ov.innerHTML='<div class="cr-top"><button type="button" id="crX">✕ Fermer</button><h2 style="margin:0">Résultats de la classe</h2>'
-      +'<select id="crP"><option value="0">Depuis le début</option><option value="d">Aujourd’hui</option><option value="w">7 derniers jours</option></select><button type="button" id="crR">Actualiser</button></div><div id="crB">Chargement…</div>';
-    document.body.appendChild(ov); let D=null;
-    const since=()=>{ const v=$('crP').value, n=new Date(); if(v==='d'){ n.setHours(0,0,0,0); return n.getTime(); } return v==='w'?Date.now()-7*864e5:0; };
+    ov.innerHTML='<div class="cr-top"><button type="button" id="crX">✕ Fermer</button><h2>'+esc(SER_TITLE)+' – résultats</h2><button type="button" id="crR">Actualiser</button></div><div id="crB">Chargement…</div>';
+    document.body.appendChild(ov);
     const load=()=>{ $('crB').textContent='Chargement…';
-      post({a:'report',pwd:pw}).then(r=>{ if(!r.ok) throw r.err; D=r; paint($('crB'),D,since(),''); })
+      post({a:'report',pwd:pw}).then(r=>{ if(!r.ok) throw r.err; paintRes($('crB'),r); })
         .catch(e=>{ $('crB').textContent=e==='pwd'?'Mot de passe refusé par le serveur : quitte puis réactive le mode professeur.':'Impossible de charger les résultats.'; }); };
-    $('crX').onclick=()=>ov.remove(); $('crR').onclick=load; $('crP').onchange=()=>{ if(D) paint($('crB'),D,since(),''); };
-    load();
+    $('crX').onclick=()=>ov.remove(); $('crR').onclick=load; load();
   };
 })();
 </script>
