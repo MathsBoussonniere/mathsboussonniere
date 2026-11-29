@@ -10289,7 +10289,8 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
   const PARTS=[
     {id:'scr',label:'Scratch',route:'3e/info/scratch',mode:'qcm'},
     {id:'par',label:'Suppression des parenthèses',route:'3e/auto/lit-signe',mode:'trou'},
-    {id:'dis',label:'Simple distributivité',route:'3e/auto/lit-nombre',mode:'trou'}
+    {id:'dis',label:'Simple distributivité',route:'3e/auto/lit-nombre',mode:'trou'},
+    {id:'tab',label:'Tableur',route:'3e/info/tableur',mode:'trou'}
   ];
   const $=id=>document.getElementById(id), esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const post=(o,ka)=>fetch(MB_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o),keepalive:!!ka}).then(r=>r.json());
@@ -10310,7 +10311,7 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
   /* --- code élève --- */
   const msg=(t,bad)=>{ const m=$('elvMsg'); m.hidden=!t; m.textContent=t||''; m.style.color=bad?'var(--bad-txt,#b00020)':''; };
   const out=document.createElement('button'); out.type='button'; out.className='swatch'; out.textContent='Changer de code'; out.hidden=true; $('elvBox').appendChild(out);
-  const SER_ITEM=['3e/serie',SER_TITLE,'Séries de 20 questions (Scratch, parenthèses, distributivité)'];
+  const SER_ITEM=['3e/serie',SER_TITLE,'Séries de 20 questions (Scratch, parenthèses, distributivité, tableur)'];
   function syncMenu(){
     const it=SCREENS['3e'].items, i=it.indexOf(SER_ITEM); if(i>-1) it.splice(i,1);
     if(eleve) it.unshift(SER_ITEM);
@@ -10403,7 +10404,7 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
     D.rows.forEach(r=>{ (by[r[0]]||(by[r[0]]={}))[r[1]]={sc:r[2],done:r[3],ok:r[4]}; });
     const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
     const cell=x=>{ if(!x||(!x.sc.length&&!x.done)) return '<span class="mut">—</span>';
-      let h=''; if(x.sc.length) h+='<b>'+x.sc.join(' · ')+'</b> <span class="mut">/ '+N+'</span>';
+      let h=''; if(x.sc.length) h+=x.sc.map(v=>'<b style="color:'+(v<=10?'#d93025':v<=15?'#e8710a':'#188038')+'">'+v+'</b>').join(' · ')+' <span class="mut">/ '+N+'</span>';
       if(x.done) h+=(h?'<br>':'')+'<span class="mut">en cours : '+x.ok+' juste'+(x.ok>1?'s':'')+' sur '+x.done+' faites</span>';
       return h; };
     box.innerHTML='<table><tr><th>Élève</th>'+PARTS.map(p=>'<th>'+esc(p.label)+'</th>').join('')+'</tr>'
