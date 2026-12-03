@@ -10694,24 +10694,36 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
       if(x.done) h+=(h?'<br>':'')+'<span class="mut">en cours : '+x.ok+' juste'+(x.ok>1?'s':'')+' sur '+x.done+' faites</span>';
       return h; };
     box.innerHTML='<table><tr><th>Élève</th>'+PARTS.map(p=>'<th>'+esc(p.label)+'</th>').join('')+'</tr>'
-      +names.map(n=>'<tr><td><b>'+esc(n)+'</b></td>'+PARTS.map(p=>'<td>'+cell(by[n][p.id])+'</td>').join('')+'</tr>').join('')+'</table>'
+      +names.map(n=>'<tr><td><label style="cursor:pointer;white-space:nowrap"><input type="checkbox" class="crk" data-n="'+esc(n)+'"> <b>'+esc(n)+'</b></label></td>'+PARTS.map(p=>'<td>'+cell(by[n][p.id])+'</td>').join('')+'</tr>').join('')+'</table>'
       +'<p class="mut">Pour chaque partie : les scores des séries terminées (dans l’ordre), puis la série en cours.</p>';
   }
   cb.onclick=()=>{
     if(!isProf()) return;
     const ov=document.createElement('div'); ov.id='clsRes';
-    ov.innerHTML='<div class="cr-top"><button type="button" id="crX">✕ Fermer</button><h2>'+esc(SER_TITLE)+' – résultats</h2><button type="button" id="crR">Actualiser</button><button type="button" id="crZ" style="margin-left:auto;color:#d93025;border-color:#d93025">Réinitialiser les scores</button></div><div id="crB">Chargement…</div>';
+    ov.innerHTML='<div class="cr-top"><button type="button" id="crX">✕ Fermer</button><h2>'+esc(SER_TITLE)+' – résultats</h2><button type="button" id="crR">Actualiser</button>'
+      +'<span style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="crS">Tout sélectionner</button>'
+      +'<button type="button" id="crZ" style="color:#d93025;border-color:#d93025">Réinitialiser la sélection (0)</button></span></div><div id="crB">Chargement…</div>';
     document.body.appendChild(ov);
-    const load=()=>{ $('crB').textContent='Chargement…';
-      post({a:'report',pwd:pw}).then(r=>{ if(!r.ok) throw r.err; paintRes($('crB'),r); })
-        .catch(e=>{ $('crB').textContent=e==='pwd'?'Mot de passe refusé par le serveur : quitte puis réactive le mode professeur.':'Impossible de charger les résultats.'; }); };
+    /* sélection des élèves à réinitialiser */
+    const boxes=()=>[...ov.querySelectorAll('.crk')];
+    const upd=()=>{
+      const t=boxes().length, n=boxes().filter(b=>b.checked).length;
+      $('crS').textContent=(t&&n===t)?'Tout désélectionner':'Tout sélectionner';
+      $('crZ').textContent='Réinitialiser la sélection ('+n+')'; $('crZ').disabled=!n; $('crZ').style.opacity=n?'1':'.45';
+    };
+    $('crS').onclick=()=>{ const all=boxes().length&&boxes().every(b=>b.checked); boxes().forEach(b=>{ b.checked=!all; }); upd(); };
+    const load=note=>{ $('crB').textContent='Chargement…';
+      post({a:'report',pwd:pw}).then(r=>{ if(!r.ok) throw r.err; paintRes($('crB'),r); if(note) $('crB').insertAdjacentHTML('afterbegin','<p style="font-weight:600">'+esc(note)+'</p>'); boxes().forEach(b=>{ b.onchange=upd; }); upd(); })
+        .catch(e=>{ $('crB').textContent=e==='pwd'?'Mot de passe refusé par le serveur : quitte puis réactive le mode professeur.':'Impossible de charger les résultats.'; upd(); }); };
     $('crX').onclick=()=>ov.remove(); $('crR').onclick=load;
-    /* remise à zéro de tous les scores (après confirmation) : le script Google doit gérer l'action « reset » */
+    /* remise à zéro des élèves cochés (après confirmation) : le script Google doit gérer l'action « reset » */
     $('crZ').onclick=()=>{
-      if(!confirm('Réinitialiser TOUS les scores de « '+SER_TITLE+' » pour tous les élèves ?\n\nCette action est définitive.')) return;
+      const noms=boxes().filter(b=>b.checked).map(b=>b.dataset.n); if(!noms.length) return;
+      const qui=noms.length<=8?noms.join(', '):noms.length+' élèves';
+      if(!confirm('Réinitialiser les scores de : '+qui+' ?\n\nToutes les parties (Scratch, parenthèses, distributivité, tableur) seront remises à zéro. Cette action est définitive.')) return;
       $('crB').textContent='Réinitialisation…';
-      post({a:'reset',pwd:pw}).then(r=>{ if(!r.ok) throw r.err||'x'; load(); })
-        .catch(e=>{ $('crB').textContent=e==='pwd'?'Mot de passe refusé par le serveur : quitte puis réactive le mode professeur.':'Le serveur n’a pas pu réinitialiser les scores (le script Google doit accepter l’action « reset »).'; });
+      post({a:'reset',pwd:pw,eleves:noms}).then(r=>{ if(!r.ok) throw r.err||'x'; load(noms.length+' élève'+(noms.length>1?'s':'')+' réinitialisé'+(noms.length>1?'s':'')+'.'); })
+        .catch(e=>{ $('crB').textContent=e==='pwd'?'Mot de passe refusé par le serveur : quitte puis réactive le mode professeur.':e==='action'?'Le script Google n’est pas à jour : colle la nouvelle version du script puis redéploie-le (Nouvelle version).':'Le serveur n’a pas pu réinitialiser les scores.'; });
     };
     load();
   };
