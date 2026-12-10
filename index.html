@@ -3414,7 +3414,7 @@ function explainScr(q){
   }
   const f=q.f;
   if(q.type==='A') return `Le lutin répète ${f.n} fois : avancer de ${q.len}, puis tourner de ${f.a}°. ${f.n} × ${f.a} = 360° : c’est un tour complet, donc la figure se ferme. Les ${f.n} côtés mesurent ${q.len} et les angles sont égaux : c’est un <b>${f.name}</b>.`;
-  if(q.type==='C'&&q.blank==='n') return `À chaque répétition, le lutin avance puis tourne de ${f.a}°. Pour revenir à son point de départ, il doit faire un tour complet (360°) : 360 ÷ ${f.a} = <b>${f.n}</b> répétitions. Il trace ${f.n} côtés égaux : c’est un ${f.name}.`;
+  if(q.type==='C'&&q.blank==='n') return `La figure est un ${f.name} : elle a ${f.n} côtés, donc il faut répéter <b>${f.n}</b> fois.`;
   return `Pour fermer la figure, le lutin doit faire un tour complet (360°) en ${f.n} rotations égales : 360 ÷ ${f.n} = <b>${f.a}</b>.${f.n!==4?` C’est l’angle dont il tourne à chaque fois, pas l’angle intérieur de la figure (${180-f.a}°).`:''}`;
 }
 function scrHint(q,n){
