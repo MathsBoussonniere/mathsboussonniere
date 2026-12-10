@@ -118,6 +118,8 @@ h1{font-family:'Space Grotesk',system-ui,sans-serif;font-weight:700;font-size:1.
 .question{font-family:'Space Grotesk',system-ui,sans-serif;font-size:1.4rem;font-weight:600;text-align:center;margin-bottom:20px;font-variant-numeric:tabular-nums;}
 .options{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 @media(max-width:480px){.options{grid-template-columns:1fr;}}
+.options:not(.cq-long)>.opt-btn:nth-child(3):last-child{grid-column:1 / -1;justify-self:center;width:calc(50% - 5px);}   /* QCM à 3 choix : le troisième au milieu de la 2e rangée */
+@media(max-width:480px){.options:not(.cq-long)>.opt-btn:nth-child(3):last-child{grid-column:auto;justify-self:stretch;width:auto;}}
 .opt-btn{font-family:'Space Grotesk',system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:14px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:1.05rem;cursor:pointer;transition:border-color .15s;}
 .opt-btn:hover{border-color:var(--accent);}
 .opt-btn.correct{background:var(--good-bg);border-color:var(--good-bd);color:var(--on-good);}
@@ -278,6 +280,12 @@ sup .cq-neg{width:.45em;margin-right:.08em;}
 .frac.nest>:last-child{padding:6px 10px 0;}
 .frac.frac-in{align-items:stretch;}
 .frac.frac-in .bar{display:block;height:2px;background:currentColor;margin:5px 0;}
+.cx-tab{border-collapse:collapse;margin:0 auto;font-size:1.5rem;}
+.cx-tab td{border:2px solid currentColor;padding:7px 22px;min-width:2.4em;text-align:center;}
+.cx-q{color:var(--accent);font-weight:700;}
+.cx-top{display:flex;align-items:center;justify-content:center;gap:.4em;padding:0 4px 2px;}
+.fill-row .frac.frac-in .cx-top input{width:66px;}
+.fill-row .frac.frac-in input.cx-den{display:block;margin:0 auto;width:84px;}
 /* fraction à compléter : la seule barre est .bar (le premier enfant, champ ou réponse écrite en correction, n'a pas de trait) */
 .frac.frac-in>:first-child{border-bottom:none;padding-bottom:0;}
 .fill-row .frac.frac-in input{width:84px;border:none;border-radius:6px;background:var(--bg);padding:6px 4px;margin:0;}
@@ -967,7 +975,7 @@ function revealCurrent(){
     fb.innerHTML=`Question passée.<br>Réponse : ${scrAnsTxt(q)}.<span class="expl">${explainScr(q)}</span>`;
     return;
   }
-  if(state.theme==='prio'){
+  if(state.theme==='prio'||state.theme==='prio6'){
     if(state.mode==='qcm') content.querySelectorAll('.opt-btn').forEach(b=>{ b.onclick=null; if(b.dataset.k===String(q.val)) b.classList.add('correct'); });
     else{ const el=document.getElementById('ans'); if(el){ el.value=q.val; el.disabled=true; } const c=document.getElementById('check'); if(c){ c.disabled=true; c.style.display='none'; } }
     fb.innerHTML=`Question passée.<br>Réponse : ${q.val}.<span class="expl">${explainPrio(q)}</span>`;
@@ -1044,6 +1052,16 @@ function revealCurrent(){
     if(state.mode==='qcm') content.querySelectorAll('.opt-btn').forEach(b=>{ b.onclick=null; if(b.dataset.k===q.formula) b.classList.add('correct'); });
     else{ const inp=document.getElementById('ans'); if(inp){ inp.value=q.formula; inp.disabled=true; } const c=document.getElementById('check'); if(c){ c.disabled=true; c.style.display='none'; } }
     fb.innerHTML=`Question passée.<br>Formule attendue : ${q.formula}.<span class="expl">${q.expl}</span>`;
+    return;
+  }
+  if(state.theme==='croix'){
+    if(state.mode==='qcm') content.querySelectorAll('.opt-btn').forEach(b=>{ b.onclick=null; if(b.dataset.k===cxKey(q)) b.classList.add('correct'); });
+    else{
+      const set=(id,v)=>{ const el=document.getElementById(id); if(el){ el.value=v; el.disabled=true; } };
+      set('ansA',String(q.nums[0])); set('ansB',String(q.nums[1])); set('ansD',String(q.den));
+      const c=document.getElementById('check'); if(c){ c.disabled=true; c.style.display='none'; }
+    }
+    fb.innerHTML=`Question passée.<br>Réponse : ${cxAnsQ(q)}.<span class="expl">${explainCroix(q)}</span>`;
     return;
   }
   if(state.theme==='pyv'){
@@ -1411,6 +1429,10 @@ function _newQuestion(){
     if(state.mode==='qcm') renderPythQCM();
     else if(state.mode==='jeu') renderPythJeu();
     else renderPythTrou();
+  }else if(state.theme==='croix'){
+    if(state.mode==='qcm') renderCroixQCM();
+    else if(state.mode==='jeu') renderCroixJeu();
+    else renderCroixTrou();
   }else if(state.theme==='mdf'){
     if(state.mode==='qcm') renderMdfQCM();
     else if(state.mode==='jeu') renderMdfJeu();
@@ -1435,7 +1457,7 @@ function _newQuestion(){
     if(state.mode==='qcm') renderScrQCM();
     else if(state.mode==='jeu') renderScrJeu();
     else renderScrTrou();
-  }else if(state.theme==='prio'){
+  }else if(state.theme==='prio'||state.theme==='prio6'){
     if(state.mode==='qcm') renderPrioQCM();
     else if(state.mode==='jeu') renderPrioJeu();
     else renderPrioTrou();
@@ -2789,8 +2811,9 @@ function prioTables(tk){
 }
 function genPrio(){
   /* répartition voulue : 25 % de calculs à 3 nombres, 50 % à 4 nombres, 25 % à 5 nombres ; deux paires de parenthèses seulement avec 4 nombres */
-  const r1=Math.random(), n=r1<0.25?3:r1<0.75?4:5, roll=Math.random();
-  const wantG=n===4?(roll<0.25?0:roll<0.65?1:2):(roll<0.35?0:1);   /* nombre de paires de parenthèses visé */
+  const HP=window.SESS_HINT&&window.SESS_HINT.pr;   /* séance en classe : nombre de paires de parenthèses (0, 1 ou 2) imposé par le plan de la série */
+  const r1=Math.random(), n=HP&&HP.g===2?4:r1<0.25?3:r1<0.75?4:5, roll=Math.random();
+  const wantG=HP?HP.g:n===4?(roll<0.25?0:roll<0.65?1:2):(roll<0.35?0:1);   /* nombre de paires de parenthèses visé */
   for(let tries=0;tries<4000;tries++){
     const t=prioBuild(prioRand(3,90),n);
     if(!t) continue;
@@ -2812,6 +2835,57 @@ function genPrio(){
   }
   const tk=[7,'*','(',5,'-',2,')','+',4]; return {tk,val:25,str:prioFmt(tk),pk:'prio|'+prioFmt(tk)};
 }
+/* ===== Priorités opératoires (6e) – Automatisme n°13 =====
+   Série 1 : sans parenthèses · Série 2 : une paire de parenthèses · Série 3 : deux paires (dont des parenthèses imbriquées).
+   Nombres entiers, soustractions sans résultat négatif, divisions exactes (diviseur et quotient ≤ 12), facteurs ≤ 12. */
+function prio6Ok(tk){
+  let t=tk.slice(), n=0;
+  while(t.length>1){
+    t=prioStep(t); const L=prioLast;
+    if(L){
+      if(L.o==='-'&&L.a-L.b<1) return false;
+      if(L.o==='/'&&(L.a%L.b!==0||L.b<2||L.b>12||L.a/L.b>12||L.a/L.b<2)) return false;
+      if(L.o==='*'&&(L.a<2||L.b<2||L.a>12||L.b>12)) return false;
+      if(L.o==='+'&&(L.a>99||L.b>99)) return false;
+    }
+    if(++n>20) return false;
+  }
+  return t[0]>=2&&t[0]<=150;
+}
+function genPrio6(){
+  const R=prioRand, f=()=>R(2,9), g=()=>R(2,12), m=()=>R(3,40);
+  const T={
+    1:[()=>[m(),'+',f(),'*',f()],
+       ()=>{ const c=f(),q=f(); return [R(q+2,q+25),'-',q*c,'/',c]; },
+       ()=>[R(20,60),'-',f(),'*',f(),'+',R(1,9)],
+       ()=>[f(),'*',f(),'-',f(),'*',f()],
+       ()=>{ const d=f(),q=f(); return [g(),'*',f(),'-',d*q,'/',d]; },
+       ()=>[f(),'*',f(),'+',m()],
+       ()=>{ const d=f(),q=f(); return [m(),'+',d*q,'/',d]; }],
+    2:[()=>{ const b=R(2,8),c=R(2,8),q=R(2,9); return [(b+c)*q,'/','(',b,'+',c,')']; },
+       ()=>{ const b=R(2,9); return ['(',b+R(2,9),'-',b,')','*',f()]; },
+       ()=>{ const c=f(),q=f(),b=R(2,20); return ['(',b+c*q,'-',b,')','/',c,'+',R(1,9)]; },
+       ()=>{ const c=R(2,8),d=R(2,8),q=R(2,9); return [R(20,80),'-',(c+d)*q,'/','(',c,'+',d,')']; },
+       ()=>[R(25,80),'-','(',R(2,9),'+',R(2,9),')','*',f()],
+       ()=>[f(),'*','(',R(2,9),'+',R(2,9),')','-',m()]],
+    3:[()=>[ '(',R(2,9),'+',R(2,9),')','*','(',R(5,12),'-',R(2,4),')' ],
+       ()=>[f(),'*','(',R(12,20),'-','(',R(2,6),'+',R(2,6),')',')'],
+       ()=>['(',R(2,9),'+','(',f(),'*',f(),')',')','*',f()],
+       ()=>['(',R(12,30),'-','(',R(2,6),'+',R(2,6),')',')','*',f()],
+       ()=>['(',2,'+',2,')','/','(',9,'-',7,')']]   /* (a + b) ÷ (c − d) : nombres tirés plus bas */
+  };
+  const HP=window.SESS_HINT&&window.SESS_HINT.pr, ser=HP?HP.g+1:pick([1,2,3]);   /* séance en classe : 0, 1 ou 2 paires de parenthèses = série 1, 2 ou 3 */
+  for(let tries=0;tries<5000;tries++){
+    let tk=pick(T[ser])();
+    /* (a + b) ÷ (c − d) : on fixe a pour que la somme soit un multiple du diviseur */
+    if(ser===3&&tk.includes('/')){ const c=R(7,15), d=R(2,c-2), dv=c-d; if(dv<2||dv>12) continue; const q=R(2,9), tot=dv*q, a=R(2,tot-2); tk=['(',a,'+',tot-a,')','/','(',c,'-',d,')']; }
+    if(!tk.every(x=>x===x)||!prio6Ok(tk)) continue;
+    let v=tk.slice(); while(v.length>1) v=prioStep(v);
+    return {tk,val:v[0],str:prioFmt(tk),pk:'prio6|'+prioFmt(tk),ser};
+  }
+  const tk=[7,'+',5,'*',4]; return {tk,val:27,str:prioFmt(tk),pk:'prio6|'+prioFmt(tk),ser:1};
+}
+const genPrioCur=()=>state.theme==='prio6'?genPrio6():genPrio();
 function explainPrio(q){
   const st=prioSteps(q.tk);
   return `On calcule d’abord les parenthèses, puis les × et ÷, puis les + et −, de gauche à droite.<br><b>${st[0]}</b> = ${st.slice(1,-1).map(x=>x+' = ').join('')}<b>${q.val}</b>`;
@@ -2831,7 +2905,7 @@ function prioDistractors(q){
   return shuffle([...want]).slice(0,3);
 }
 function renderPrioQCM(){
-  const q=withHistory(genPrio); state.current=q;
+  const q=withHistory(genPrioCur); state.current=q;
   const content=document.getElementById('content'), opts=shuffle([q.val,...prioDistractors(q)]);
   content.innerHTML=`
     <div class="question">Calcule.</div>
@@ -2860,16 +2934,16 @@ function renderPrioQCM(){
 function genPrioRound(){
   for(let tries=0;tries<200;tries++){
     const qs=[]; 
-    for(let i=0;i<4;i++) qs.push(genPrio());
+    for(let i=0;i<4;i++) qs.push(genPrioCur());
     if(new Set(qs.map(q=>q.val)).size===4&&new Set(qs.map(q=>q.str)).size===4) return qs;
   }
-  return [genPrio(),genPrio(),genPrio(),genPrio()];
+  return [genPrioCur(),genPrioCur(),genPrioCur(),genPrioCur()];
 }
 function renderPrioJeu(){
   renderMatch(genPrioRound(), q=>q.str, q=>String(q.val), explainPrio, q=>`<span class="prio-cell">${q.str}</span>`);
 }
 function renderPrioTrou(){
-  const q=withHistory(genPrio); state.current=q;
+  const q=withHistory(genPrioCur); state.current=q;
   const content=document.getElementById('content');
   content.innerHTML=`
     <div class="question">Calcule.</div>
@@ -4686,6 +4760,104 @@ function renderMdfTrou(){
       failStreak();
       document.getElementById('check').style.display='none';
       fb.innerHTML=`Pas tout à fait. <span class="expl">${explainMdf(q)}</span>`;
+      fb.className='feedback ko';
+    }
+  };
+}
+
+/* ===== Produit en croix (3e) – Automatisme n°12 =====
+   On donne une égalité de deux fractions ou un tableau de proportionnalité avec un « ? » : le produit en croix est (produit des deux nombres de
+   l'autre diagonale) ÷ (nombre opposé au « ? »). Jeu d'association : trois questions avec les MÊMES trois nombres, seul le dénominateur change. */
+const CX_S=c=>`<span class='mn'>${c}</span>`;
+const cxRn=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const cxNum=()=>Math.random()<0.12?cxRn(100,150):cxRn(5,99);
+function cxThree(){ let N; do{ N=[cxNum(),cxNum(),cxNum()]; }while(new Set(N).size<3); return N; }
+/* N = trois nombres ; i = celui qui est au dénominateur ; u = place du « ? » (0 à 3, lecture : ligne 1 puis ligne 2) */
+function cxMake(fmt,N,i,u){
+  const den=N[i], nums=N.filter((_,k)=>k!==i), opp=3-u, free=[0,1,2,3].filter(k=>k!==u&&k!==opp);
+  const slots=[null,null,null,null]; slots[opp]=den; shuffle(nums.slice()).forEach((v,k)=>{ slots[free[k]]=v; });
+  return {kind:'croix',fmt,slots,u,den,nums:nums.slice().sort((a,b)=>a-b),pk:`cx|${fmt}|${slots.map(v=>v===null?'?':v).join(',')}`};
+}
+function genCroix(){ return cxMake(Math.random()<0.5?'eq':'tab',cxThree(),cxRn(0,2),cxRn(0,3)); }
+/* nombre de fractions (0, 1, 2 ou 3 sur les 3 questions, le reste en tableaux) : chaque valeur dans 25 % des manches, tirées dans un « sac » mélangé */
+let cxBag=[], cxLastK=-1;
+function cxNextK(){
+  if(!cxBag.length){ do{ cxBag=shuffle([0,1,2,3]); }while(cxBag[cxBag.length-1]===cxLastK); }
+  cxLastK=cxBag.pop(); return cxLastK;
+}
+function cxRound(){   /* trois questions : mêmes nombres, un dénominateur différent ; le « ? » change de place ; fractions et tableaux peuvent être mélangés */
+  const N=cxThree(), us=shuffle([0,1,2,3]).slice(0,3), k=cxNextK();
+  const fm=shuffle(['eq','eq','eq','tab','tab','tab'].filter((_,j)=>j<k||j>=3).slice(0,3));
+  return shuffle([0,1,2]).map((i,j)=>cxMake(fm[j],N,i,us[j]));
+}
+function cxShow(q){
+  const v=k=>q.slots[k]===null?'<span class="cx-q">?</span>':String(q.slots[k]);
+  if(q.fmt==='eq') return `<span class="mx cqm sf">${fracHTML(v(0),v(1))}${cqEq}${fracHTML(v(2),v(3))}</span>`;
+  return `<table class="cx-tab mx cqm"><tr><td>${v(0)}</td><td>${v(1)}</td></tr><tr><td>${v(2)}</td><td>${v(3)}</td></tr></table>`;
+}
+const cxAns=(x,y,z)=>`<span class="mx cqm">${fracHTML(`${x} ${CX_S('×')} ${y}`,z)}</span>`;
+const cxKey=q=>`${q.nums[0]}x${q.nums[1]}/${q.den}`;
+function cxAnsQ(q){ return cxAns(q.nums[0],q.nums[1],q.den); }
+function explainCroix(q){
+  const M=x=>`<span class="mx cqm">${x}</span>`, [x,y]=q.nums, z=q.den;
+  return `Le nombre cherché ${M('<span class="cx-q">?</span>')} et ${M(z)} sont sur la même diagonale : ${M(z)} est le nombre opposé au ${M('?')}, c'est lui qui va au dénominateur. On multiplie les deux autres nombres, ${M(x)} et ${M(y)}, puis on divise par ${M(z)} : ${M(`? ${CX_S('=')} ${fracHTML(`${x} ${CX_S('×')} ${y}`,z)}`)}.`;
+}
+function cxOptions(q){
+  const [x,y]=q.nums, z=q.den;
+  return shuffle([
+    {k:cxKey(q),html:cxAns(x,y,z)},
+    {k:`${x}x${z}/${y}`,html:cxAns(x,z,y)},
+    {k:`${y}x${z}/${x}`,html:cxAns(y,z,x)}]);   /* trois propositions : les mêmes nombres, seul le dénominateur change */
+}
+function nextCroix(){ return withHistory(genCroix); }
+function renderCroixQCM(){
+  const q=nextCroix(); state.current=q;
+  const content=document.getElementById('content');
+  content.innerHTML=`
+    <div class="question" style="font-size:1rem;">Donne le produit en croix qui permet de calculer le nombre manquant.</div>
+    <div class="question cx-stmt">${cxShow(q)}</div>
+    <div class="options">${cxOptions(q).map(o=>`<button class="opt-btn" data-k="${o.k}">${o.html}</button>`).join('')}</div>
+    <div class="feedback" id="fb"></div>`;
+  content.querySelectorAll('.opt-btn').forEach(btn=>{
+    btn.onclick=()=>{
+      content.querySelectorAll('.opt-btn').forEach(b=>b.onclick=null);
+      const fb=document.getElementById('fb');
+      if(btn.dataset.k===cxKey(q)){
+        btn.classList.add('correct','anim-good'); bumpStreak(getStreak());
+        fb.textContent="Bravo, c'est correct !"; fb.className='feedback ok'; autoNext(450);
+      }else{
+        btn.classList.add('wrong','anim-bad'); failStreak();
+        fb.innerHTML=`Ce n'est pas ça. <span class="expl">${explainCroix(q)}</span>`; fb.className='feedback ko';
+        content.querySelectorAll('.opt-btn').forEach(b=>{ if(b.dataset.k===cxKey(q)) b.classList.add('correct'); });
+      }
+    };
+  });
+}
+function renderCroixJeu(){ renderMatch(cxRound(),q=>cxShow(q),q=>cxAnsQ(q),explainCroix); }
+function renderCroixTrou(){
+  const q=nextCroix(); state.current=q;
+  const content=document.getElementById('content');
+  const inp=(id,cls)=>`<input type="text" id="${id}" ${cls?`class="${cls}" `:''}inputmode="numeric" placeholder="?" autocomplete="off" maxlength="3">`;
+  content.innerHTML=`
+    <div class="question" style="font-size:1rem;">Complète le produit en croix avec les trois nombres qui conviennent.</div>
+    <div class="question cx-stmt">${cxShow(q)}</div>
+    <div class="fill-row" style="align-items:center;justify-content:center;"><span class="mx cqm sf"><span class="cx-q">?</span>${cqEq}</span><span class="frac frac-in mx"><span class="cx-top">${inp('ansA')}${CX_S('×')}${inp('ansB')}</span><span class="bar"></span>${inp('ansD','cx-den')}</span></div>
+    <div class="actions"><button class="primary" id="check">Valider</button></div>
+    <div class="feedback" id="fb"></div>`;
+  document.getElementById('check').onclick=()=>{
+    const rd=id=>{ const v=(document.getElementById(id).value||'').trim(); return /^\d+$/.test(v)?parseInt(v,10):NaN; };
+    const a=rd('ansA'), b=rd('ansB'), d=rd('ansD'), fb=document.getElementById('fb');
+    if([a,b,d].some(isNaN)){ fb.textContent='Complète les trois cases avec des nombres.'; fb.className='feedback ko'; return; }
+    const [x,y]=q.nums, rowEl=content.querySelector('.fill-row');
+    document.getElementById('check').disabled=true; content.querySelectorAll('input').forEach(i=>i.disabled=true);
+    if(d===q.den&&((a===x&&b===y)||(a===y&&b===x))){
+      rowEl.classList.add('anim-good'); bumpStreak(getStreak());
+      fb.textContent='Exact, bravo !'; fb.className='feedback ok'; autoNext(450);
+    }else{
+      rowEl.classList.add('anim-bad'); failStreak();
+      document.getElementById('check').style.display='none';
+      const same=[a,b,d].slice().sort((p,r)=>p-r).join()===[x,y,q.den].sort((p,r)=>p-r).join();
+      fb.innerHTML=`Pas tout à fait. ${same?'Tu as les bons nombres, mais pas le bon dénominateur : ':''}<span class="expl">${explainCroix(q)}</span>`;
       fb.className='feedback ko';
     }
   };
@@ -9773,6 +9945,174 @@ Object.assign(CQ_GLAB,{
 })();
 
 
+/* ===== Questions de cours 6e – NCRP 3 : Fractions =====
+   Thèmes : 1 = I – Vocabulaire · 2 = II – Fractions égales · 3 = III – Additions et soustractions · 4 = IV – Quotient · 5 = V – Encadrement
+   6 = VI – Nombre mixte · 7 = VII – Demi-droite graduée · 8 = VIII – Comparaison · 9 = IX – Produit d’un nombre par une fraction · 10 = X – Graduer un segment
+   Toutes les questions portent sur les définitions, propriétés et méthodes de la feuille de cours (p. 22-25), pas sur les exemples. */
+Object.assign(CQ_GLAB,{
+  'frac-voc':'Numérateur et dénominateur','frac-rep':'Représenter une fraction d’une figure',
+  'frac-egal':'Fractions égales','frac-add':'Additionner et soustraire des fractions','frac-quo':'Fraction et quotient',
+  'frac-enc':'Encadrer une fraction','frac-mix':'Somme d’un entier et d’une fraction','frac-gra':'Placer une fraction sur une demi-droite graduée',
+  'frac-comp':'Comparer des fractions','frac-prod':'Produit d’un nombre par une fraction','frac-seg':'Graduer un segment'});
+(function(){
+  const fx=cqM, I=x=>`<i>${x}</i>`, ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  /* fraction numérique : écrite en « mode maths » (police des automatismes) comme les fractions écrites avec des lettres */
+  const F=(n,d)=>{ const h=fracHTML(n,d), nb=v=>/^[0-9]+$/.test(String(v)); return nb(n)&&nb(d)?`<span class="mx cqm">${h}</span>`:h; };
+  const N=(th,id,stem,ok,wrong,short)=>CQ_CASES.push({ch:'6ncrp3',th,pk:'p|'+id,make:()=>cqMakeProp({stem:fx(stem),ok:fx(ok),wrong:wrong.map(w=>({t:fx(w.t),why:fx(w.why)})),short})});
+  const G=(th,id,mk,short)=>CQ_CASES.push({ch:'6ncrp3',th,pk:'p|'+id,make:()=>{ const o=mk(); return cqMakeProp({stem:fx(o.stem),ok:fx(o.ok),wrong:o.wrong.map(w=>({t:fx(w.t),why:fx(w.why)})),short}); }});
+  const a=I('a'), b=I('b'), c=I('c'), q=I('q'), r=I('r'), NB='\u00a0';
+
+  /* I – Vocabulaire */
+  N(1,'frac-voc-a','Dans une fraction, le nombre du haut s’appelle le…','numérateur',[
+    cqW('dénominateur','le dénominateur est le nombre du bas.'),
+    cqW('quotient','le quotient est le résultat de la division, c’est-à-dire la fraction elle-même.'),
+    cqW('diviseur','dans une fraction, on parle de numérateur (en haut) et de dénominateur (en bas).')],true);
+  N(1,'frac-voc-b','Dans une fraction, le nombre du bas s’appelle le…','dénominateur',[
+    cqW('numérateur','le numérateur est le nombre du haut.'),
+    cqW('quotient','le quotient est le résultat de la division, c’est-à-dire la fraction elle-même.'),
+    cqW('reste','le reste est un mot de la division euclidienne ; dans une fraction, le nombre du bas est le dénominateur.')],true);
+  N(1,'frac-voc-d',cqPROP,'Dans une fraction, on appelle numérateur le nombre du haut et dénominateur le nombre du bas.',[
+    cqW('Dans une fraction, on appelle numérateur le nombre du bas et dénominateur le nombre du haut.','c’est l’inverse : le numérateur est en haut, le dénominateur est en bas.'),
+    cqW('Dans une fraction, on appelle numérateur le nombre de gauche et dénominateur le nombre de droite.','une fraction s’écrit avec un nombre au-dessus de l’autre : le numérateur est en haut, le dénominateur en bas.'),
+    cqW('Dans une fraction, on appelle numérateur et dénominateur le même nombre.','le numérateur (en haut) et le dénominateur (en bas) sont deux nombres différents dans la fraction.')]);
+  N(1,'frac-rep-b','Dans une fraction, le dénominateur indique…','en combien de parts égales on partage la figure',[
+    cqW('combien de parts on prend','le nombre de parts prises est indiqué par le numérateur.'),
+    cqW('le nombre de figures à partager','le dénominateur indique en combien de parts égales on partage la figure.'),
+    cqW('la longueur d’une part','le dénominateur donne le nombre de parts égales, pas leur longueur.')]);
+  N(1,'frac-rep-c','Dans une fraction, le numérateur indique…','combien de parts on prend',[
+    cqW('en combien de parts égales on partage la figure','le nombre de parts égales est indiqué par le dénominateur.'),
+    cqW('le nombre de figures à partager','le numérateur indique combien de parts on prend.'),
+    cqW('la taille d’une part','le numérateur donne le nombre de parts prises, pas leur taille.')]);
+
+  /* II – Fractions égales */
+  N(2,'frac-egal-a','Si on multiplie ou divise le numérateur et le dénominateur d’une fraction par un même nombre, la fraction…','ne change pas',[
+    cqW('est multipliée par ce nombre','multiplier le haut et le bas par le même nombre donne une fraction égale : elle ne change pas.'),
+    cqW('est divisée par ce nombre','diviser le haut et le bas par le même nombre donne une fraction égale : elle ne change pas.'),
+    cqW('devient son inverse','la fraction reste la même : on obtient une fraction égale.')],true);
+  N(2,'frac-egal-b',cqPROP,'Si on multiplie le numérateur et le dénominateur par un même nombre, on obtient une fraction égale.',[
+    cqW('Si on ajoute le même nombre au numérateur et au dénominateur, on obtient une fraction égale.','il faut multiplier (ou diviser) le numérateur et le dénominateur par un même nombre ; ajouter ne conserve pas la fraction.'),
+    cqW('Si on multiplie seulement le numérateur par un nombre, on obtient une fraction égale.','il faut multiplier le numérateur et le dénominateur par le même nombre.'),
+    cqW('Si on multiplie le numérateur et le dénominateur par deux nombres différents, on obtient une fraction égale.','il faut multiplier le numérateur et le dénominateur par un même nombre.')]);
+  N(2,'frac-egal-d','Pour obtenir une fraction égale avec des nombres plus petits, on divise le numérateur et le dénominateur…','par un même nombre',[
+    cqW('par des nombres différents','il faut diviser le numérateur et le dénominateur par le même nombre.'),
+    cqW('seulement le numérateur','il faut diviser le numérateur et le dénominateur par le même nombre.'),
+    cqW('par leur somme','on divise le numérateur et le dénominateur par un même nombre, qui doit diviser les deux.')],true);
+
+  /* III – Additions et soustractions */
+  N(3,'frac-add-a','Pour additionner deux fractions de même dénominateur, on additionne les numérateurs et on…','garde le dénominateur',[
+    cqW('additionne aussi les dénominateurs','le dénominateur ne change pas : on le garde.'),
+    cqW('multiplie les dénominateurs','le dénominateur ne change pas : on le garde.'),
+    cqW('garde le numérateur','on additionne les numérateurs et on garde le dénominateur.')],true);
+  N(3,'frac-add-b',cqPROP,`${F(a,c)} + ${F(b,c)} = ${F(`${a} + ${b}`,c)}`,[
+    cqW(`${F(a,c)} + ${F(b,c)} = ${F(`${a} + ${b}`,`${c} + ${c}`)}`,'on additionne les numérateurs mais on garde le dénominateur : on ne l’additionne pas.'),
+    cqW(`${F(a,c)} + ${F(b,c)} = ${F(`${a} × ${b}`,c)}`,'on additionne les numérateurs (on ne les multiplie pas) et on garde le dénominateur.'),
+    cqW(`${F(a,c)} + ${F(b,c)} = ${F(`${a} + ${b}`,`${c} × ${c}`)}`,'le dénominateur ne change pas : on le garde.')]);
+  N(3,'frac-add-c','Pour soustraire deux fractions de même dénominateur, on … les numérateurs et on garde le dénominateur.','soustrait',[
+    cqW('additionne','pour soustraire deux fractions, on soustrait les numérateurs.'),
+    cqW('multiplie','pour soustraire deux fractions, on soustrait les numérateurs.'),
+    cqW('divise','pour soustraire deux fractions, on soustrait les numérateurs.')],true);
+  N(3,'frac-add-d','Pour additionner deux fractions qui ont des dénominateurs différents, on commence par…','les mettre au même dénominateur',[
+    cqW('additionner les numérateurs','on ne peut additionner les numérateurs que si les fractions ont le même dénominateur : on les met d’abord au même dénominateur.'),
+    cqW('additionner les dénominateurs','on n’additionne jamais les dénominateurs : on commence par mettre les fractions au même dénominateur.'),
+    cqW('garder le plus grand dénominateur','garder un dénominateur ne suffit pas : il faut transformer les deux fractions pour qu’elles aient le même dénominateur.')]);
+
+  /* IV – Quotient */
+  N(4,'frac-quo-a',`Une fraction ${F(a,b)} est égale au quotient…`,`${a} ÷ ${b}`,[
+    cqW(`${b} ÷ ${a}`,`le numérateur ${a} est divisé par le dénominateur ${b}.`),
+    cqW(`${a} × ${b}`,`une fraction est un quotient, pas un produit : ${F(a,b)} = ${a} ÷ ${b}.`),
+    cqW(`${a} − ${b}`,`une fraction est un quotient, pas une différence : ${F(a,b)} = ${a} ÷ ${b}.`)],true);
+  N(4,'frac-quo-b',`La fraction ${F(a,b)} est le nombre qui, multiplié par ${b}, donne…`,a,[
+    cqW(b,`${F(a,b)} × ${b} = ${a} (et pas ${b}).`),
+    cqW('1',`${F(a,b)} × ${b} = ${a}, et ${a} n’est pas toujours égal à 1.`),
+    cqW(`${a} + ${b}`,`${F(a,b)} × ${b} = ${a}.`)],true);
+  N(4,'frac-quo-c',cqPROP,`${F(a,b)} × ${b} = ${a}`,[
+    cqW(`${F(a,b)} × ${b} = ${b}`,`le nombre ${F(a,b)}, multiplié par ${b}, donne ${a}.`),
+    cqW(`${F(a,b)} × ${b} = ${a} × ${b}`,`${F(a,b)} × ${b} = ${a} : on retrouve le numérateur.`),
+    cqW(`${F(a,b)} × ${b} = 1`,`${F(a,b)} × ${b} = ${a}, qui n’est pas toujours égal à 1.`)]);
+  N(4,'frac-quo-d',cqPROP,'Une fraction peut avoir une écriture entière, une écriture décimale ou pas d’écriture décimale.',[
+    cqW('Une fraction a toujours une écriture décimale.','certaines fractions n’ont pas d’écriture décimale (par exemple 1 ÷ 3 = 0,333…).'),
+    cqW('Une fraction n’a jamais d’écriture entière.','certaines fractions sont égales à un nombre entier (par exemple 6 ÷ 3 = 2).'),
+    cqW('Une fraction a toujours une écriture entière.','seules certaines fractions sont égales à un nombre entier.')]);
+
+  /* V – Encadrement */
+  N(5,'frac-enc-b','Pour encadrer une fraction par deux entiers consécutifs, le plus petit des deux est le … de la division euclidienne du numérateur par le dénominateur.','quotient',[
+    cqW('reste','le plus petit entier est le quotient de la division euclidienne ; le reste sert à écrire un nombre mixte.'),
+    cqW('dividende','le dividende est le nombre que l’on divise ; le plus petit entier est le quotient.'),
+    cqW('diviseur','le diviseur est le nombre par lequel on divise ; le plus petit entier est le quotient.')],true);
+  N(5,'frac-enc-c',cqPROP,'Pour encadrer une fraction par deux entiers consécutifs, on effectue la division euclidienne du numérateur par le dénominateur : le quotient est le plus petit entier.',[
+    cqW('Pour encadrer une fraction par deux entiers consécutifs, on effectue la division euclidienne du dénominateur par le numérateur : le quotient est le plus petit entier.','on divise le numérateur par le dénominateur, et non l’inverse.'),
+    cqW('Pour encadrer une fraction par deux entiers consécutifs, on effectue la division euclidienne du numérateur par le dénominateur : le reste est le plus petit entier.','le plus petit entier est le quotient de la division euclidienne, pas le reste.'),
+    cqW('Pour encadrer une fraction par deux entiers consécutifs, on effectue la division euclidienne du numérateur par le dénominateur : le quotient est le plus grand entier.','le quotient est le plus petit entier ; le plus grand est le quotient plus 1.')]);
+
+  /* VI – Nombre mixte */
+  N(6,'frac-mix-a','On peut écrire un nombre comme la somme d’un nombre entier et d’une fraction inférieure à…','1',[
+    cqW('0','une fraction inférieure à 0 serait négative ; ici, la fraction est inférieure à 1.'),
+    cqW('10','la fraction doit être inférieure à 1 ; sinon, on pourrait encore en extraire un entier.'),
+    cqW('son dénominateur','la fraction doit être inférieure à 1.')],true);
+  N(6,'frac-mix-b','Pour écrire une fraction comme somme d’un entier et d’une fraction inférieure à 1, on effectue…','la division euclidienne du numérateur par le dénominateur',[
+    cqW('la division euclidienne du dénominateur par le numérateur','on divise le numérateur par le dénominateur, et non l’inverse.'),
+    cqW('la multiplication du numérateur par le dénominateur','on effectue la division euclidienne du numérateur par le dénominateur.'),
+    cqW('l’addition du numérateur et du dénominateur','on effectue la division euclidienne du numérateur par le dénominateur.')]);
+  N(6,'frac-mix-c',cqPROP,`Si ${a} = ${b} × ${q} + ${r}, alors ${F(a,b)} = ${q} + ${F(r,b)}.`,[
+    cqW(`Si ${a} = ${b} × ${q} + ${r}, alors ${F(a,b)} = ${r} + ${F(q,b)}.`,`${q} est le quotient (la partie entière) et ${r} le reste : la fraction est ${F(r,b)}.`),
+    cqW(`Si ${a} = ${b} × ${q} + ${r}, alors ${F(a,b)} = ${q} + ${F(r,a)}.`,`le dénominateur reste ${b}, le diviseur de la division euclidienne.`),
+    cqW(`Si ${a} = ${b} × ${q} + ${r}, alors ${F(a,b)} = ${b} + ${F(r,q)}.`,`la partie entière est le quotient ${q} et la fraction est ${F(r,b)}.`)]);
+
+  /* VII – Fractions et demi-droite graduée */
+  G(7,'frac-gra-a',()=>{ const d=ri(3,9), n=ri(2,d-1);
+    return {stem:`Pour placer sur une demi-droite graduée le point d’abscisse ${F(n,d)}, on partage l’unité en…`,ok:`${d} parts égales`,wrong:[
+      {t:`${n} parts égales`,why:`l’unité se partage en ${d} parts égales (le dénominateur) ; le numérateur ${n} indique combien de parts on compte.`},
+      {t:`${d} parts de longueurs différentes`,why:`les parts doivent être égales.`},
+      {t:`${n + d} parts égales`,why:`l’unité se partage en ${d} parts égales, le nombre du bas de la fraction.`}]}; },true);
+  G(7,'frac-gra-b',()=>{ let d,n; do{ d=ri(3,9); n=ri(2,d-1); }while(d-n===n);
+    return {stem:`Pour placer sur une demi-droite graduée le point d’abscisse ${F(n,d)}, une fois l’unité partagée en ${d} parts égales, on compte à partir de l’origine…`,ok:`${n} parts`,wrong:[
+      {t:`${d} parts`,why:`on compte ${n} parts (le numérateur), et non ${d}.`},
+      {t:`${d - n} parts`,why:`on compte ${n} parts, le nombre du haut de la fraction.`},
+      {t:`${n + d} parts`,why:`on compte ${n} parts à partir de l’origine, le nombre du haut de la fraction.`}]}; },true);
+
+  /* VIII – Comparaison de fractions */
+  N(8,'frac-comp-a','Pour comparer des fractions, il faut qu’elles aient le même…','dénominateur',[
+    cqW('numérateur','c’est avec le même dénominateur que l’on peut comparer les numérateurs.'),
+    cqW('quotient','deux fractions qui ont le même quotient sont égales : pour les comparer, on les met au même dénominateur.'),
+    cqW('nombre de chiffres','le nombre de chiffres n’a pas d’importance : il faut le même dénominateur.')],true);
+  N(8,'frac-comp-b','Quand deux fractions ont le même dénominateur, on les compare en comparant leurs…','numérateurs',[
+    cqW('dénominateurs','les dénominateurs sont égaux : ce sont les numérateurs que l’on compare.'),
+    cqW('quotients','les fractions sont elles-mêmes des quotients : on compare les numérateurs.'),
+    cqW('restes','les restes ne servent pas à comparer des fractions : on compare les numérateurs.')],true);
+  N(8,'frac-comp-c','Si deux fractions n’ont pas le même dénominateur, la première étape consiste à…','les mettre au même dénominateur',[
+    cqW('comparer les numérateurs','on ne compare les numérateurs que si les dénominateurs sont égaux : on commence par les mettre au même dénominateur.'),
+    cqW('comparer les dénominateurs','on compare les numérateurs une fois les fractions mises au même dénominateur.'),
+    cqW('les additionner','on ne les additionne pas pour les comparer : on les met au même dénominateur.')]);
+  N(8,'frac-comp-d',cqPROP,'Si deux fractions ont le même dénominateur, la plus grande est celle qui a le plus grand numérateur.',[
+    cqW('Si deux fractions ont le même dénominateur, la plus grande est celle qui a le plus petit numérateur.','avec le même dénominateur, plus on prend de parts, plus la fraction est grande : le plus grand numérateur donne la plus grande fraction.'),
+    cqW('Si deux fractions ont le même dénominateur, elles sont toujours égales.','elles ne sont égales que si les numérateurs sont aussi égaux.'),
+    cqW('Si deux fractions ont le même dénominateur, on ne peut pas les comparer.','on les compare en comparant leurs numérateurs.')]);
+
+  /* IX – Produit d'un nombre par une fraction */
+  N(9,'frac-prod-a',cqPROP,`${F(a,b)} × ${c} = ${F(`${a} × ${c}`,b)}`,[
+    cqW(`${F(a,b)} × ${c} = ${F(`${a} × ${c}`,`${b} × ${c}`)}`,`multiplier le numérateur et le dénominateur par ${c} ne change pas la fraction : on multiplie seulement le numérateur par ${c}.`),
+    cqW(`${F(a,b)} × ${c} = ${F(a,`${b} × ${c}`)}`,`on multiplie le numérateur par ${c}, pas le dénominateur.`),
+    cqW(`${F(a,b)} × ${c} = ${F(`${a} + ${c}`,b)}`,`on multiplie le numérateur par ${c}, on ne lui ajoute pas ${c}.`)]);
+  N(9,'frac-prod-b','Prendre la fraction d’une quantité, c’est … la fraction par la quantité.','multiplier',[
+    cqW('additionner','prendre la fraction d’une quantité, c’est multiplier la fraction par la quantité.'),
+    cqW('diviser','prendre la fraction d’une quantité, c’est multiplier la fraction par la quantité.'),
+    cqW('soustraire','prendre la fraction d’une quantité, c’est multiplier la fraction par la quantité.')],true);
+  N(9,'frac-prod-c',`Pour calculer ${F(a,b)} × ${c}, on peut…`,`multiplier ${a} par ${c}, puis diviser le résultat par ${b}`,[
+    cqW(`multiplier ${b} par ${c}, puis diviser le résultat par ${a}`,`le numérateur ${a} est multiplié par ${c}, puis le résultat est divisé par le dénominateur ${b}.`),
+    cqW(`diviser ${a} par ${c}, puis multiplier le résultat par ${b}`,`on multiplie ${a} par ${c}, puis on divise par ${b}.`),
+    cqW(`additionner ${a} et ${c}, puis diviser le résultat par ${b}`,`on multiplie ${a} par ${c} (on ne les additionne pas), puis on divise par ${b}.`)]);
+  /* X – Graduer un segment */
+  N(10,'frac-seg-a','Pour graduer un segment en parts égales, on divise la longueur totale du segment par…','le nombre de parts',[
+    cqW('la longueur d’une part','la longueur d’une part est le résultat que l’on cherche.'),
+    cqW('2','on divise la longueur totale par le nombre de parts.'),
+    cqW('le nombre de centimètres','on divise la longueur totale par le nombre de parts.')],true);
+  N(10,'frac-seg-b',cqPROP,'Pour graduer un segment en parts égales, on divise la longueur totale du segment par le nombre de parts.',[
+    cqW('Pour graduer un segment en parts égales, on multiplie la longueur totale du segment par le nombre de parts.','on divise la longueur totale par le nombre de parts : chaque part est plus courte que le segment.'),
+    cqW('Pour graduer un segment en parts égales, on divise le nombre de parts par la longueur totale du segment.','on divise la longueur totale par le nombre de parts, et non l’inverse.'),
+    cqW('Pour graduer un segment en parts égales, on soustrait le nombre de parts à la longueur totale du segment.','on divise la longueur totale par le nombre de parts.')]);
+})();
+
+
 function cqGrpOf(c){
   const [kind,a]=c.pk.split('|');
   if(kind==='defB') return {k:'def:'+a,l:'Définition : '+a};
@@ -9880,6 +10220,7 @@ const SCREENS={
     ['3e/auto/sci','9. \u00c9criture scientifique','Passer de l\u2019\u00e9criture d\u00e9cimale \u00e0 l\u2019\u00e9criture scientifique'],
     ['3e/auto/lit-nombre','10. Simple distributivit\u00e9','D\u00e9velopper <i>k</i>(<i>ax</i> + <i>b</i>), puis r\u00e9duire'],
     ['3e/auto/dfp','11. D\u00e9composition en produit de facteurs premiers','\u00c9crire un nombre sous la forme 2\u00b3 \u00d7 5'],
+    ['3e/auto/croix','12. Produit en croix','Donner le produit en croix qui permet de calculer le nombre manquant'],
     ['3e/auto/conv-longueur','31. Conversions de longueurs, capacités et masses','m, mm… ; L, mL… ; g, mg…'],
     ['3e/auto/conv-aire','32. Conversions d\u2019aires','km\u00b2, hm\u00b2, dam\u00b2, m\u00b2, dm\u00b2, cm\u00b2, mm\u00b2'],
     ['3e/auto/conv-volume','33. Conversions de volumes','km\u00b3, hm\u00b3, dam\u00b3, m\u00b3, dm\u00b3, cm\u00b3, mm\u00b3 et litres'],
@@ -9902,7 +10243,8 @@ const SCREENS={
     ['6e/auto/div10','9. Divisions par 10, 100 et 1 000','Décaler les chiffres de 1, 2 ou 3 rangs : ÷ 10, ÷ 100, ÷ 1 000'],
     ['6e/auto/conv-long','10. Conversions de longueurs','Convertir entre km, hm, dam, m, dm, cm et mm'],
     ['6e/auto/fraction','11. Reconnaître une fraction','Donner la fraction représentée par la partie colorée d’une figure'],
-    ['6e/auto/lecture','12. Lire des données','Lire un tableau, un diagramme en barres ou circulaire, un graphique cartésien']]}
+    ['6e/auto/lecture','12. Lire des données','Lire un tableau, un diagramme en barres ou circulaire, un graphique cartésien'],
+    ['6e/auto/prio','13. Priorités opératoires','Calculer en respectant les priorités : parenthèses, × et ÷, puis + et −']]}
 };
 /* Questions de cours 6e : toute la structure est prête (domaines → chapitres → thèmes).
    Un chapitre sans questions s'affiche « Bientôt disponible » ; pour en ouvrir un : l'ajouter dans CQ6_DONE (thèmes),
@@ -9916,6 +10258,8 @@ CQ6_DONE.ogdp1=[['I – Tableau simple','Organiser des données dans un tableau,
 CQ6_DESC.ogdp1='Tableaux, diagrammes en barres et circulaires, graphiques cartésiens';
 CQ6_DONE.eg6=[['I – Médiatrice','Définition, propriété des points de la médiatrice et tracé'],['II – Bissectrice','Définition, mesure des angles et tracé']];
 CQ6_DESC.eg6='Médiatrice d’un segment et bissectrice d’un angle';
+CQ6_DONE.ncrp3=[['I – Vocabulaire','Numérateur, dénominateur et représentation d’une fraction'],['II – Fractions égales','Multiplier ou diviser le numérateur et le dénominateur par un même nombre'],['III – Additions et soustractions','Même dénominateur, dénominateurs différents'],['IV – Quotient','Une fraction est un quotient ; a/b × b = a'],['V – Encadrement','Encadrer une fraction par deux entiers consécutifs'],['VI – Nombre mixte','Somme d’un entier et d’une fraction inférieure à 1'],['VII – Demi-droite graduée','Placer un point ayant une fraction pour abscisse'],['VIII – Comparaison de fractions','Même dénominateur, puis comparer les numérateurs'],['IX – Produit d’un nombre par une fraction','Prendre la fraction d’une quantité'],['X – Graduer un segment','Diviser la longueur par le nombre de parts']];
+CQ6_DESC.ncrp3='Vocabulaire, fractions égales, opérations, quotient, encadrement, nombre mixte, comparaison, produit et graduations';
 CQ6_DONE.eg3=[['I – Définition et notation','Angle, sommet, côtés, notation et degré'],['II – Nature d’un angle','Nul, aigu, droit, obtus, plat et plein'],['III – Relations entre deux angles','Supplémentaires, adjacents, opposés par le sommet et codage'],['IV – Mesurer un angle','Méthode avec le rapporteur'],['V – Tracer un angle','Méthode avec le rapporteur et la règle']];
 CQ6_DESC.eg3='Définition, notation, nature, relations entre deux angles, mesurer et tracer un angle';
 CQ6_DONE.ncrp1=[['I – Tableau de numération','Chiffres, rangs, classes et groupes de trois'],['II – « Chiffre des » et « nombre de »','Chiffre des dizaines et nombre de dizaines'],['III – Nombres décimaux','Partie entière, partie décimale et 0 inutiles'],['IV – Différentes écritures','Fraction décimale, nombre mixte et décomposition'],['V – Pourcentages','Définition, calcul et pourcentages fréquents']];
@@ -9969,6 +10313,7 @@ function go(s){
     '3e/auto/pyth-verif':{theme:'pyv',title:'Vérification de l’égalité de Pythagore',sub:'Automatismes 3e'},
     '3e/auto/mdfrac':{theme:'mdf',title:'Multiplications et divisions de fractions',sub:'Automatismes 3e'},
     '3e/auto/dfp':{theme:'dfp',title:'D\u00e9composition en produit de facteurs premiers',sub:'Automatismes 3e'},
+    '3e/auto/croix':{theme:'croix',title:'Produit en croix',sub:'Automatismes 3e'},
     '3e/qcours/eg1/1':{theme:'cq',cat:'eg1-1',title:'I \u2013 Propriétés',sub:'EG 1 \u2013 Questions de cours'},
     '3e/qcours/eg1/2':{theme:'cq',cat:'eg1-2',title:'II \u2013 Somme des angles d’un triangle',sub:'EG 1 \u2013 Questions de cours'},
     '3e/qcours/eg1/3':{theme:'cq',cat:'eg1-3',title:'III \u2013 Angles alternes-internes',sub:'EG 1 \u2013 Questions de cours'},
@@ -10011,6 +10356,7 @@ function go(s){
     '6e/auto/conv-long':{theme:'conversions',cat:'long6',title:'Conversions de longueurs',sub:'Automatismes 6e'},
     '6e/auto/fraction':{theme:'fr',title:'Reconnaître une fraction',sub:'Automatismes 6e'},
     '6e/auto/lecture':{theme:'ld',title:'Lire des données',sub:'Automatismes 6e'},
+    '6e/auto/prio':{theme:'prio6',title:'Priorités opératoires',sub:'Automatismes 6e'},
     '6e/qcours/eg1/1':{theme:'cq',cat:'6eg1-1',title:'I \u2013 Vocabulaire',sub:'EG 1 \u2013 Questions de cours'},
     '6e/qcours/eg1/2':{theme:'cq',cat:'6eg1-2',title:'II \u2013 Position de deux droites',sub:'EG 1 \u2013 Questions de cours'},
     '6e/qcours/eg2/1':{theme:'cq',cat:'6eg2-1',title:'I \u2013 Vocabulaire',sub:'EG 2 \u2013 Questions de cours'},
@@ -10019,6 +10365,16 @@ function go(s){
     '6e/qcours/eg3/3':{theme:'cq',cat:'6eg3-3',title:'III – Relations entre deux angles',sub:'EG 3 – Questions de cours'},
     '6e/qcours/eg3/4':{theme:'cq',cat:'6eg3-4',title:'IV – Mesurer un angle',sub:'EG 3 – Questions de cours'},
     '6e/qcours/eg3/5':{theme:'cq',cat:'6eg3-5',title:'V – Tracer un angle',sub:'EG 3 – Questions de cours'},
+    '6e/qcours/ncrp3/1':{theme:'cq',cat:'6ncrp3-1',title:'I – Vocabulaire',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/2':{theme:'cq',cat:'6ncrp3-2',title:'II – Fractions égales',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/3':{theme:'cq',cat:'6ncrp3-3',title:'III – Additions et soustractions',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/4':{theme:'cq',cat:'6ncrp3-4',title:'IV – Quotient',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/5':{theme:'cq',cat:'6ncrp3-5',title:'V – Encadrement',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/6':{theme:'cq',cat:'6ncrp3-6',title:'VI – Nombre mixte',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/7':{theme:'cq',cat:'6ncrp3-7',title:'VII – Demi-droite graduée',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/8':{theme:'cq',cat:'6ncrp3-8',title:'VIII – Comparaison de fractions',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/9':{theme:'cq',cat:'6ncrp3-9',title:'IX – Produit d’un nombre par une fraction',sub:'NCRP 3 – Questions de cours'},
+    '6e/qcours/ncrp3/10':{theme:'cq',cat:'6ncrp3-10',title:'X – Graduer un segment',sub:'NCRP 3 – Questions de cours'},
     '6e/qcours/eg6/1':{theme:'cq',cat:'6eg6-1',title:'I – Médiatrice',sub:'EG 6 – Questions de cours'},
     '6e/qcours/eg6/2':{theme:'cq',cat:'6eg6-2',title:'II – Bissectrice',sub:'EG 6 – Questions de cours'},
     '6e/qcours/ncrp1/1':{theme:'cq',cat:'6ncrp1-1',title:'I – Tableau de numération',sub:'NCRP 1 – Questions de cours'},
@@ -10238,13 +10594,13 @@ go('home');
 (function(){
   const TR={
     '3e/auto/tables':{theme:'tables'},'3e/auto/frac':{theme:'frac'},'3e/auto/opfrac':{theme:'opf'},'3e/auto/pythagore':{theme:'pyth'},'3e/auto/pyth-verif':{theme:'pyv'},
-    '3e/auto/mdfrac':{theme:'mdf'},'3e/auto/dfp':{theme:'dfp'},'3e/auto/lit-signe':{theme:'lit',cat:'signe'},'3e/auto/sci':{theme:'sci'},'3e/auto/solides':{theme:'sol'},
+    '3e/auto/mdfrac':{theme:'mdf'},'3e/auto/dfp':{theme:'dfp'},'3e/auto/croix':{theme:'croix'},'3e/auto/lit-signe':{theme:'lit',cat:'signe'},'3e/auto/sci':{theme:'sci'},'3e/auto/solides':{theme:'sol'},
     '3e/auto/lit-nombre':{theme:'lit',cat:'nombre'},'3e/auto/lit-double':{theme:'lit',cat:'double'},
     '3e/auto/conv-longueur':{theme:'conversions',cat:'longueur'},'3e/auto/conv-aire':{theme:'conversions',cat:'aire'},
     '3e/auto/conv-volume':{theme:'conversions',cat:'volume'},'3e/auto/conv-duree':{theme:'conversions',cat:'duree'},
     '3e/auto/lit-fact':{theme:'lit',cat:'fact'},
     '6e/auto/tables':{theme:'tables'},'6e/auto/durees':{theme:'durees'},'6e/auto/comp':{theme:'comp'},'6e/auto/clock':{theme:'clock'},
-    '6e/auto/multiples':{theme:'mld'},'6e/auto/hands':{theme:'hands'},'6e/auto/mult10':{theme:'mult10'},'6e/auto/div10':{theme:'div10'},'6e/auto/fracheure':{theme:'fh'},'6e/auto/conv-long':{theme:'conversions',cat:'long6'},'6e/auto/fraction':{theme:'fr'},'6e/auto/lecture':{theme:'ld'},'5e/auto/prio':{theme:'prio'},'4e/auto/prop':{theme:'prop'},'5e/auto/relatifs':{theme:'relat'}
+    '6e/auto/multiples':{theme:'mld'},'6e/auto/hands':{theme:'hands'},'6e/auto/mult10':{theme:'mult10'},'6e/auto/div10':{theme:'div10'},'6e/auto/fracheure':{theme:'fh'},'6e/auto/conv-long':{theme:'conversions',cat:'long6'},'6e/auto/fraction':{theme:'fr'},'6e/auto/lecture':{theme:'ld'},'6e/auto/prio':{theme:'prio6'},'5e/auto/prio':{theme:'prio'},'4e/auto/prop':{theme:'prop'},'5e/auto/relatifs':{theme:'relat'}
   };
   window.MB_TR=TR;
   ['3e','4e','5e','6e'].forEach(lv=>SCREENS[lv+'/auto'].items.unshift([lv+'/auto/entrainement','Entraînement personnalisé','Choisis les automatismes sur lesquels travailler']));
@@ -10390,7 +10746,7 @@ function cqRevisionSetup(lv,CH,SK){
   }
 }
 cqRevisionSetup('3e',[['eg1','EG 1 – Propriétés géométriques'],['eg2','EG 2 – Solides'],['eg3','EG 3 – Théorème de Thalès'],['nc1','NC 1 – Fractions'],['nc2','NC 2 – Puissances'],['nc3','NC 3 – Calcul littéral'],['nc4','NC 4 – Arithmétique'],['pf1','PF 1 – Fonctions']],'');
-cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 – Cercle et disque'],['eg3','EG 3 – Angles'],['eg6','EG 6 – Droites remarquables'],['ncrp1','NCRP 1 – Nombres décimaux'],['ncrp4','NCRP 4 – Additions, soustractions et multiplications'],['ncrp5','NCRP 5 – Divisions'],['ncrp6','NCRP 6 – Opérations'],['ogdp1','OGDP 1 – Lecture de données'],['gm1','GM 1 – Conversions']],'-6e');
+cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 – Cercle et disque'],['eg3','EG 3 – Angles'],['eg6','EG 6 – Droites remarquables'],['ncrp1','NCRP 1 – Nombres décimaux'],['ncrp3','NCRP 3 – Fractions'],['ncrp4','NCRP 4 – Additions, soustractions et multiplications'],['ncrp5','NCRP 5 – Divisions'],['ncrp6','NCRP 6 – Opérations'],['ogdp1','OGDP 1 – Lecture de données'],['gm1','GM 1 – Conversions']],'-6e');
 </script>
 <script>
 /* Menu latéral : accès direct à chaque page du site. */
@@ -10701,6 +11057,23 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
     for(let tr=0;tr<80;tr++){ ks=shuf(ks); if(!ks.some((x,i)=>i&&x===ks[i-1])) break; }
     return ks;
   }
+  /* Priorités opératoires : autant de calculs sans parenthèses, avec une paire et avec deux paires (à 1 près : 3 + 3 + 4 pour 10 questions),
+     le(s) reste(s) tiré(s) au hasard, l'ordre mélangé sans jamais deux fois le même type de suite quand c'est possible */
+  function planPrio(c){
+    const base=Math.floor(c/3), ex=shuf([0,1,2]).slice(0,c%3);
+    for(let tr=0;tr<300;tr++){
+      const cnt=[base,base,base]; ex.forEach(g=>{ cnt[g]++; });
+      const out=[]; let prev=-1, ok=true;
+      for(let i=0;i<c;i++){
+        const bag=[]; [0,1,2].forEach(g=>{ if(g!==prev) for(let k=0;k<cnt[g];k++) bag.push(g); });
+        if(!bag.length){ ok=false; break; }
+        const g=bag[Math.floor(Math.random()*bag.length)]; cnt[g]--; out.push(g); prev=g;
+      }
+      if(ok) return out.map(g=>({g}));
+    }
+    const gs=[]; [0,1,2].forEach(g=>{ for(let i=0;i<base+(ex.includes(g)?1:0);i++) gs.push(g); });
+    return shuf(gs).map(g=>({g}));
+  }
   /* Lire des données : autant de questions de chaque représentation (tableau simple, double entrée, barres, circulaire, cartésien :
      2 de chaque pour 10 questions), contextes différents pour un même type, questions « nombre » et « mot » en alternance, jamais deux types identiques de suite */
   function planLd(c){
@@ -10726,7 +11099,7 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
     const back=$('back'); back.hidden=false; back.onclick=()=>go(lv+'/auto/classe');
     ss={lv,ids,n,t,i:0,items:[],timer:null,t0:0,k:0,prevMode:state.mode}; ss.duel=duel||null;
     ss.plan={};   /* un plan par automatisme « solides » / « écriture scientifique » : c questions pour cet automatisme (ils alternent s'il y en a plusieurs) */
-    ids.forEach((id,j)=>{ const th=TR[id].theme, c=Math.floor(n/ids.length)+(j<n%ids.length?1:0); if(th==='sol') ss.plan[id]=planSol(c); else if(th==='sci') ss.plan[id]=planSci(c); else if(th==='conversions'&&TR[id].cat==='long6') ss.plan[id]=planLong6(c); else if(th==='mult10'||th==='div10') ss.plan[id]=planPow10(c); else if(th==='ld') ss.plan[id]=planLd(c); });
+    ids.forEach((id,j)=>{ const th=TR[id].theme, c=Math.floor(n/ids.length)+(j<n%ids.length?1:0); if(th==='sol') ss.plan[id]=planSol(c); else if(th==='sci') ss.plan[id]=planSci(c); else if(th==='conversions'&&TR[id].cat==='long6') ss.plan[id]=planLong6(c); else if(th==='mult10'||th==='div10') ss.plan[id]=planPow10(c); else if(th==='ld') ss.plan[id]=planLd(c); else if(th==='prio'||th==='prio6') ss.plan[id]=planPrio(c); });
     state.mode='trou'; state.lvl=lv; setTheme(ids[0]);
     renderTabs();
     $('ssBar').hidden=false; $('ssBar').classList.toggle('notimer',timed===false); $('ssTrack').hidden=false; $('ssNav').hidden=true;
@@ -10739,7 +11112,7 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
     setLeft(ss.t);
     setTheme(ss.ids[(ss.i-1)%ss.ids.length]);   /* un seul automatisme : toujours le même ; deux : ils alternent */
     { const id=ss.ids[(ss.i-1)%ss.ids.length], pl=ss.plan&&ss.plan[id], it=pl&&pl[Math.floor((ss.i-1)/ss.ids.length)];
-      window.SESS_HINT=it?(state.theme==='sol'?{sol:it}:state.theme==='conversions'?{lg:it}:(state.theme==='mult10'||state.theme==='div10')?{mk:it}:state.theme==='ld'?{ld:it}:{sci:it}):(state.theme==='prop'?{prop:true}:null); }
+      window.SESS_HINT=it?(state.theme==='sol'?{sol:it}:state.theme==='conversions'?{lg:it}:(state.theme==='mult10'||state.theme==='div10')?{mk:it}:state.theme==='ld'?{ld:it}:(state.theme==='prio'||state.theme==='prio6')?{pr:it}:{sci:it}):(state.theme==='prop'?{prop:true}:null); }
     _newQuestion();
     window.SESS_HINT=null;
     if(state.theme==='mld'){   /* consigne unique, sans « plusieurs réponses possibles » */
@@ -10843,7 +11216,7 @@ cqRevisionSetup('6e',[['eg1','EG 1 – Vocabulaire et notations'],['eg2','EG 2 �
         }
       }
     }
-    if(state.theme==='prio'||state.theme==='relat'){   /* le résultat vient à la suite du calcul, sur la même ligne et avec la même police */
+    if(state.theme==='prio'||state.theme==='prio6'||state.theme==='relat'){   /* le résultat vient à la suite du calcul, sur la même ligne et avec la même police */
       const ex=content.querySelector('.prio-expr'), r=content.querySelector('.fill-row');
       const an=r&&r.querySelector('.ss-ans');
       if(ex&&an){ ex.appendChild(document.createTextNode('\u00a0')); ex.appendChild(an); r.remove(); }
